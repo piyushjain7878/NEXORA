@@ -62,18 +62,77 @@ work yet.
   no updates. _Tested._
 - Money is integer paise only, with overflow detection. _Tested._
 
+## Phase 1 design: authentication and sessions (approved 2026-12-10, in progress)
+
+This phase covers OWASP API2 and ASVS V2, V3 and V4. The binding values and behaviour are in the
+contract [`api/auth.md`](api/auth.md). This section records **why** the design looks the way it
+does, and in particular where it deliberately differs from a literal reading of the brief. It
+describes a design, **not** implemented behaviour: each item moves to "In place" only once it is
+implemented and tested.
+
+**Decisions taken by the owner:**
+
+- Access JWT lasts 5 minutes and is held in memory only.
+- Refresh token: a 24-hour sliding idle limit and a 7-day absolute limit.
+- The frontend auto-locks after 15 minutes.
+- Login delays: 3 failures → 2 s, 4 → 5 s, 5 → 15 s, 6 → 30 s, 7 or more → 60 s. No permanent
+  lockout.
+- Passwords: 15–128 characters, no composition rules, an offline blocklist, never truncated.
+- Roles: CUSTOMER and ADMIN, plus a reserved AUDITOR role.
+- The first admin is created only through `seed:admin`.
+
+**Safer variants adopted during design review.** The owner reviewed and approved each one.
+
+- **The delay is a cooldown, not a held request.** An attempt that comes too early gets an
+  immediate `429` with `Retry-After`, before the password is checked. Holding sockets open for
+  60 s would let an attacker exhaust the server.
+- **Recognised-device key.** A signed device cookie bound to the user ID gives the account owner's
+  own devices a separate throttling key. An attacker who fails repeatedly against an email cannot
+  keep the owner locked out on devices they have used before. The user-ID binding stops an
+  attacker from using a device cookie from their own account to get a fresh key.
+- **Per-request session check.** Every bearer request re-reads the session and the user, so
+  revocation and role changes take effect immediately, not up to 5 minutes later. Roles always
+  come from the database, never from the token.
+- **The server enforces the auto-lock too.** The frontend timer alone could be bypassed by
+  reloading the page. The server locks a session after 15 minutes without recorded activity, and
+  unlocking needs the password.
+- **One-time refresh grace.** Tabs that refresh at the same moment would otherwise look like token
+  theft. The most recently rotated token may be presented once within 10 s; that returns `409`
+  with no tokens. Anything else is reuse and revokes the whole session family. No path ever
+  returns a second valid successor token.
+- **Uniform registration response.** Without an email channel, "email already registered" would
+  reveal which accounts exist. Registration therefore always answers `202` with the same body.
+- **Shared throttle state in MongoDB.** Redis is not installed, and no local installs are allowed.
+  MongoDB is shared by every instance, so throttle counters there work across instances. A
+  `ThrottleStore` interface keeps Redis a drop-in later. The coarse per-IP flood limiter is in
+  memory and per process.
+
+**Other protections in the design:**
+
+- Argon2id (m = 19 MiB, t = 2, p = 1), with a concurrency limiter against CPU exhaustion.
+- A dummy hash for unknown emails, so timing does not reveal account existence.
+- Refresh tokens are stored only as SHA-256 hashes, with rotation inside a transaction
+  (compare-and-swap on the session generation).
+- CSRF defence on cookie endpoints: `SameSite=Strict`, an exact `Origin` match, and a custom
+  header that forces a preflight.
+- A new session ID on every login, so a session cannot be fixed in advance.
+- Strict schemas, which reject `role` at registration.
+- Permission-based authorization from a single role-to-permission matrix.
+- Step-up verification valid for 300 s, optionally consumed on use, with the session revoked
+  after 5 failed step-up or unlock attempts.
+- An append-only security audit log that never stores secrets or raw IPs.
+
+**Limitations that remain after Phase 1** (see [`limitations.md`](limitations.md)):
+
+- Step-up is password-only until MFA in Batch 5.
+- There is no password reset, because there is no email channel.
+- There is no CAPTCHA.
+- IP-based limits depend on `TRUST_PROXY` being set correctly.
+- The audit log is append-only by application convention only.
+- The auto-lock relies on the client reporting activity.
+
 ## Planned
 
-- **Batch 1: authentication and sessions (OWASP API2, ASVS V2/V3)**
-  - Argon2id password hashing; generic login errors that do not reveal whether an email exists.
-  - Short-lived access JWT (algorithm pinned) plus a rotating refresh token in an `httpOnly`,
-    `Secure`, `SameSite=Strict` cookie, stored only as a hash; reuse of an old refresh token
-    revokes the whole session family.
-  - Logout and logout-everywhere; session listing.
-  - Rate limiting per IP and per account, with lockout and backoff (brute force, and Argon2 CPU
-    cost as a denial-of-service lever).
-  - Role-based access control (customer, admin) enforced on the server for every route.
-  - Security audit log.
 - **Batch 2–3: object-level authorization (OWASP API1)**
   - Every account, transaction and beneficiary lookup filtered by owner; other customers'
     resources answer `NOT_FOUND`. Dedicated tests per endpoint.

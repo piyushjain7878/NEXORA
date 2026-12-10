@@ -80,6 +80,15 @@ Every response carries the `X-Request-Id` header.
 - `INTERNAL_ERROR` (500): unexpected server fault; details are in the logs under the request ID.
 - `SERVICE_UNAVAILABLE` (503): a dependency (such as the database) is not available.
 
+Codes added by Phase 1 (authentication, see [`auth.md`](auth.md)):
+
+- `INVALID_CREDENTIALS` (401): the email or password is wrong. The message is identical whether
+  or not the account exists.
+- `SESSION_LOCKED` (401): the session is valid but locked after inactivity, and must be unlocked
+  with the password.
+- `STEP_UP_REQUIRED` (403): this operation needs a recent step-up verification.
+- `REFRESH_CONFLICT` (409): a concurrent refresh already rotated this token. Retry once.
+
 New codes are added to this list and to `server/src/lib/errors.js` together.
 
 ## Health endpoints (implemented)
@@ -95,7 +104,8 @@ New codes are added to this list and to `server/src/lib/errors.js` together.
 
 - Only the origins listed in `CLIENT_ORIGIN` are allowed, exactly (no wildcards), with credentials.
 - Allowed methods: `GET, POST, PUT, PATCH, DELETE`.
-- Allowed request headers: `Content-Type, Authorization, Idempotency-Key, X-Request-Id`.
+- Allowed request headers: `Content-Type, Authorization, Idempotency-Key, X-Request-Id`, plus
+  `X-Nexora-Client` from Phase 1, which is the anti-CSRF header on cookie endpoints.
 - Exposed response header: `X-Request-Id`.
 
 ## Data formats (convention, from Batch 1)
