@@ -69,6 +69,20 @@ it('QA-ACC-001 rejects an unauthenticated balance request', async () => {
 - `qa.client()` returns a fresh HTTP client with its own cookie jar, like a separate browser.
 - `qa.reset()` empties the database between scenarios.
 - `qa.allowedOrigin` is the browser origin the application trusts, for CORS scenarios.
+- `qa.request()` is a plain HTTP client with no cookie jar, for hand-crafted `Cookie` headers.
+- `qa.clock.now()`, `qa.clock.set(x)` and `qa.clock.advance(ms)` control the application's clock,
+  so expiry, delay and lock rules can be tested without sleeping. `reset()` puts it back to
+  `startTime`.
+- `startQaApp({ trustProxy: 1 })` takes each request's client IP from `X-Forwarded-For`, to
+  simulate many clients. The production default `trustProxy: 0` ignores that header.
+- `startQaApp({ authRateLimitPerMinute })` sets the coarse per-IP limit on `/auth/*`. The default
+  is the production value, 60.
+- `qa.db.find(collection, filter)`, `findOne` and `count` give read-only access to the collections
+  named in the contract, for evidence.
+- `qa.bootstrapAdmin({ email, fullName, password })` runs the same routine as `npm run seed:admin`.
+
+These seams contain no expected results. They only make time, client identity and stored state
+observable or controllable.
 
 ### The import boundary
 
@@ -94,9 +108,12 @@ qa/
 ├── jest.qa.config.js    Jest configuration for the QA suite
 ├── support/http.js      starts the app in-process and provides HTTP clients
 ├── specs/               scenario documents (owned by the QA owner)
-│   └── _TEMPLATE.md
+│   ├── _TEMPLATE.md
+│   ├── phase-1-auth.md  index, coverage map and open questions for Phase 1
+│   └── auth-*.md        Phase 1 area specs
 └── tests/               executable black-box tests
-    └── _harness.selfcheck.test.js   proves the runner works; not a QA scenario
+    ├── _harness.selfcheck.test.js   proves the runner works; not a QA scenario
+    └── auth/            Phase 1 QA tests, one file per area
 ```
 
 ## Known limitations
