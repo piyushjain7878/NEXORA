@@ -85,10 +85,122 @@ work yet.
   - Socket.IO authenticated at handshake; users join only their own room; events sent after
     commit.
 - **Batch 9: review**
-  - Security review pass across the whole codebase and dependency audit.
+  - Security review pass across the whole codebase, and a fresh dependency audit (see
+    [Dependency audit](#dependency-audit)).
+
+## Dependency audit
+
+### Audit of 2026-12-10
+
+- **Production dependencies:** `npm audit --omit=dev` reports **0 vulnerabilities** (116
+  production packages).
+- **Full tree, including development dependencies:** `npm audit` reports **18 moderate**, 0 low,
+  0 high, 0 critical.
+
+All 18 come from **two root packages inside the Jest test runner's dependency tree**: `glob` and
+`minimatch`. The other 16 entries are Jest packages listed only because they depend, directly or
+indirectly, on those two.
+
+**Root packages and advisories**
+
+- **`glob`** (affected range reported by npm: `<=14.0.5`). Installed copies:
+  - `glob@13.0.7` via `jest@30.5.2 → @jest/core → @jest/reporters`, and also used by
+    `jest-config` and `jest-runtime`.
+  - `glob@10.5.0` via
+    `jest@30.5.2 → @jest/core → @jest/transform → babel-plugin-istanbul@8.0.0 → test-exclude@7.0.2`.
+  - Advisories:
+    - [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4): AbortSignal
+      cancellation bypass allows post-timeout filesystem traversal (`>=9.0.0 <13.0.7`; applies
+      to the 10.5.0 copy).
+    - [GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c): `ignore`
+      patterns lack the `braceExpandMax` limit applied to `pattern` (`>=13.0.5 <=14.0.5`;
+      applies to the 13.0.7 copy).
+    - [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g): absolute
+      `ignore` pattern silently bypassed when the `root`/`cwd` path contains braces
+      (`<=14.0.5`; applies to both copies).
+- **`minimatch`** (affected range reported by npm: `7.0.0 - 11.0.7`). Installed copies:
+  - `minimatch@10.2.6` via `glob@13.0.7` and via `test-exclude@7.0.2`.
+  - `minimatch@9.0.9` via `glob@10.5.0` (inside `test-exclude`).
+  - Advisories:
+    - [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249): potential
+      denial of service via globparts amplification (`>=7.0.0 <11.0.1`).
+    - [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4):
+      `minimatch.escape()` output matches more or less than the literal input
+      (`>=7.4.0 <=11.0.7`).
+  - Another copy in the tree, `minimatch@11.0.12`, is outside the affected range and is not
+    flagged.
+
+**Jest packages flagged only through those two (16):** `jest`, `jest-cli`, `@jest/core`,
+`@jest/reporters`, `@jest/transform`, `@jest/expect`, `@jest/globals`, `jest-config`,
+`jest-circus`, `jest-runner`, `jest-runtime`, `jest-snapshot`, `jest-resolve-dependencies`,
+`babel-jest`, `babel-plugin-istanbul`, `test-exclude`. All are reported for `jest >=30.5.0`;
+the project uses `jest@30.5.2`.
+
+### Is any of this in production?
+
+No. This was checked, not assumed:
+
+- `jest` is declared only in `server/package.json` under `devDependencies`.
+- `npm ls --omit=dev --all` contains no `jest`, `glob`, `minimatch`, `test-exclude` or
+  `istanbul` package.
+- No file in `server/src` or `server/scripts` imports `jest`, `@jest/*`, `glob` or `minimatch`.
+- The client production build (`client/dist`) contains no code from these packages.
+
+A production install (`npm ci --omit=dev`) therefore does not include them, and they never run
+when the API serves requests.
+
+### Remediation options considered
+
+1. **`npm audit fix --force`.** npm's suggested fix moves `jest` from 30.5.2 to 30.4.2 (an older
+   release, marked as a breaking change). **Not taken:** it swaps a tested version for an
+   untested one, and our ES-module test setup has only been verified on 30.5.2.
+2. **npm `overrides`** forcing `glob` and `minimatch` to patched versions inside Jest's tree.
+   **Not taken now:** the patched majors may not be API-compatible with what Jest expects, so the
+   test runner could break in subtle ways.
+3. **Wait for an upstream Jest release** that depends on patched versions, then upgrade
+   normally. **Chosen**, together with option 4.
+4. **Accept and document the risk** for development use, with the revisit conditions below.
+   **Chosen.**
+
+### Decision
+
+- **Decided:** 2026-12-10, by the project owner (option (a): record, do not downgrade, do not
+  run `npm audit fix --force`).
+- **Justification:**
+  - Every affected package is a development dependency of the test runner, absent from the
+    production dependency tree and from the client bundle.
+  - The vulnerable code paths need attacker-controlled glob patterns, `ignore` patterns or
+    directory names. In this project the patterns come only from our own Jest configuration,
+    and Jest scans only this repository's files.
+  - The available automatic fix trades a moderate, hard-to-reach risk for an untested change to
+    the tool that produces our test evidence.
+
+### What this does not mean
+
+Development dependencies are **not risk-free**. They run with the developer's full user
+permissions on the development machine, and in CI if CI is added. In particular:
+
+- The denial-of-service advisories could still make a test run hang or slow down if a crafted
+  pattern or directory name reached Jest, for example from an untrusted pull request.
+- The `ignore`-bypass advisories could make the test tooling read files it was meant to skip.
+- Development dependencies are a supply-chain risk in their own right: a compromised package
+  would run on this machine whatever its audit status.
+
+So: run tests only against trusted code, keep `node_modules` out of version control, and do not
+run the test suite on untrusted contributions without isolation.
+
+### Revisit the decision when any of these happens
+
+- A Jest release depends on patched `glob` (`>14.0.5`) and `minimatch` (`>11.0.7`). Then upgrade
+  Jest and re-run both test suites.
+- `npm audit` reports any **high** or **critical** finding, in any dependency.
+- Any affected package appears in `npm audit --omit=dev`, or in the production tree.
+- Continuous integration is added (the test runner would then process pull-request content).
+- Untrusted contributors gain write access, or test inputs come from outside the repository.
+- Before final submission (Batch 9), as part of the security review: re-run `npm audit` and
+  `npm audit --omit=dev` and update this section.
 
 ## Known gaps
 
-See [`limitations.md`](limitations.md). In particular: the development dependency tree reported
-18 moderate vulnerabilities at install time that have not been audited yet, and rate limiting
-(Batch 1) will be per process until a shared store is introduced.
+See [`limitations.md`](limitations.md). In particular, rate limiting (Batch 1) will be per process
+until a shared store is introduced.

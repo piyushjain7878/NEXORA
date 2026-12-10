@@ -19,8 +19,14 @@ updated whenever a batch lands.
   ledger or transfers. See [`roadmap.md`](roadmap.md).
 - **Client not checked in a browser.** The client builds and the dev server starts, but no one has
   yet confirmed the landing page in a browser. It has no automated tests.
-- **Dependency audit pending.** Installing the development dependencies reported 18 moderate
-  vulnerabilities, not yet investigated. Runtime dependencies reported none.
+- **18 moderate advisories accepted in development dependencies.** `npm audit` reports 18
+  moderate findings, all from `glob` and `minimatch` inside the Jest test runner's dependency
+  tree. Production dependencies report none (`npm audit --omit=dev`), and the affected packages
+  are not in the production tree or the client bundle. The fix npm offers (downgrading Jest with
+  `npm audit fix --force`) was deliberately not applied. This is a managed risk, not an absence of
+  risk: development tooling runs on the developer's machine with full permissions. Details,
+  advisories, the decision and the conditions for revisiting it are in
+  [`security.md`](security.md#dependency-audit).
 - **No continuous integration** and no git history yet.
 
 ## Testing
