@@ -1,0 +1,144 @@
+# Architecture
+
+NEXORA is an educational digital-banking simulation built on the MERN stack. This document
+describes the architecture as it exists now (end of Batch 0) and the structure later batches
+follow. Planned parts are marked as such; see [`roadmap.md`](roadmap.md) for when they land.
+
+## Shape: a modular monolith
+
+One deployable API server and one web client, in one repository managed with npm workspaces:
+
+```
+NEXORA/
+├── server/   Express 5 API, Mongoose 9, Zod 4          (workspace @nexora/server)
+├── client/   React 19, React Router 7, Vite 8, Tailwind 4 (workspace @nexora/client)
+└── docs/     architecture, ADRs, API contracts, security, testing, limitations, roadmap
+```
+
+Why a monolith and not services: see [ADR 0001](adr/0001-modular-monolith.md). In short, money
+movement needs atomic multi-document transactions, which are simple inside one process and one
+database and hard across services. Modularity comes from folder boundaries instead.
+
+## Server
+
+### Layout
+
+```
+server/
+├── src/
+│   ├── server.js            process entry: config → database → HTTP → graceful shutdown
+│   ├── app.js               createApp(): builds the Express app; no I/O, so tests drive it in-process
+│   ├── config/env.js        Zod-validated environment → frozen config object
+│   ├── db/
+│   │   ├── connection.js    connect, verify transaction support, readiness ping, query hardening
+│   │   ├── transaction.js   withTransaction(): the only way to do atomic multi-document work
+│   │   └── selfCheck.js     preflight and transaction proof behind npm run db:check
+│   ├── lib/                 cross-cutting, framework-free: errors, response, money, logger, redact
+│   ├── middleware/          requestId, validate, notFound, errorHandler
+│   └── modules/             one folder per feature
+│       └── health/          GET /api/v1/health, GET /api/v1/health/ready
+├── scripts/check-db.js      Atlas connectivity and transaction check (read-only by default)
+├── tests/                   developer tests (unit, api, integration)
+└── qa/                      independent QA harness (see ADR 0005)
+```
+
+### Feature modules (from Batch 1)
+
+Each feature lives in `src/modules/<feature>/` and owns its full vertical slice:
+
+- `<feature>.routes.js`: Express router, path definitions, `validate(...)` per route
+- `<feature>.controller.js`: translate HTTP to service calls and service results to responses
+- `<feature>.service.js`: business rules and transactions; no Express objects
+- `<feature>.model.js`: Mongoose schema, indexes
+- `<feature>.schemas.js`: Zod request schemas (strict objects)
+
+Rules: controllers never touch models directly; services never see `req`/`res`; modules talk to
+each other through services, never through each other's models.
+
+### Request lifecycle
+
+Middleware order in `createApp()` (`server/src/app.js`), and why:
+
+1. **requestId**: assigns or accepts an `X-Request-Id` first, so every later log line and every
+   response (including CORS preflights and errors) carries it.
+2. **pino-http**: one structured log line per request, tagged with the request ID, secrets redacted.
+3. **helmet**: security headers on every response.
+4. **cors**: exact-origin allowlist from `CLIENT_ORIGIN`, credentials allowed.
+5. **express.json**: JSON bodies only, 100 kB limit, object or array roots only.
+6. **cookie-parser**: ready for the refresh-token cookie (Batch 1).
+7. **`/api/v1` router**: feature routes, each with its own `validate(...)`.
+8. **notFound**: anything unmatched becomes a `NOT_FOUND` error.
+9. **errorHandler**: the only place an error becomes an HTTP response.
+
+Express itself is hardened in `createApp()`: `x-powered-by` off, the `simple` query parser (no
+nested objects from query strings), and `trust proxy` off until a proxy is deliberately configured.
+
+### Configuration
+
+`config/env.js` declares every environment variable once, validates it with Zod at startup and
+returns a frozen object. Nothing else reads `process.env`. Invalid configuration stops the process
+with a message that names the key and the broken rule, never the value. `server/.env` is
+gitignored; `server/.env.example` lists every key without values.
+
+### Errors and responses
+
+- Every endpoint responds with one envelope (see [`api/conventions.md`](api/conventions.md)).
+- Expected failures are `AppError`s with a stable code and a client-safe message.
+- Known library errors (malformed JSON, oversized body, Mongoose cast/validation errors, duplicate
+  keys) are translated into `AppError`s without echoing the offending value.
+- Everything else is an unexpected fault: logged in full (secrets scrubbed) and answered with a
+  generic 500.
+
+### Logging
+
+pino, structured JSON (pretty-printed in development). Two layers keep secrets out of logs:
+key-based redaction (auth headers, cookies, passwords, tokens, secrets, connection strings) and a
+text scrubber applied to every error message, stack and nested cause. The scrubber is installed on
+both the root logger and pino-http, because pino-http otherwise replaces the error serializer.
+
+### Data access and transactions
+
+- MongoDB Atlas in development, an in-memory replica set in tests ([ADR 0002](adr/0002-atlas-and-transactions.md)).
+- The server refuses to start unless the deployment supports multi-document transactions.
+- `withTransaction(work)` runs `work(session)` with snapshot reads and majority writes, retrying
+  automatically on transient errors (write conflicts, failovers). Consequence: `work` may run more
+  than once, so it must have no side effects outside the database.
+- Query hardening is global: `strictQuery` and `sanitizeFilter` (operators inside user-supplied
+  values are neutralised).
+- Money is always integer paise ([ADR 0003](adr/0003-money-integer-paise.md)).
+
+## Client
+
+```
+client/src/
+├── main.jsx                 React root
+├── App.jsx                  router: /, /app/* (lazy), /admin/* (lazy), 404
+├── index.css                Tailwind v4 theme tokens
+├── lib/api.js               envelope-aware fetch client, ApiError
+├── components/              Wordmark, HealthStatus, SimulationNotice, PortalShell
+├── pages/                   Landing, NotFound
+└── portals/
+    ├── customer/            customer banking portal (screens in Batch 7)
+    └── admin/               operations console (screens in Batch 8)
+```
+
+- **Two workspaces, one app.** The customer portal and the operations console are separate route
+  trees, each lazy-loaded into its own bundle, sharing one design system. Access control is
+  enforced by the API (Batch 1), never by hiding routes.
+- **One origin in development.** Vite proxies `/api` to the API server, so the browser sees one
+  origin and cookies stay first-party.
+
+## Real-time and background work (planned)
+
+- Socket.IO for notifications (Batch 6), authenticated at handshake, one room per user, events
+  emitted only after the transaction commits.
+- Redis/BullMQ are not used. They become justified only with multiple API instances (shared rate
+  limits) or long-running jobs; see [`limitations.md`](limitations.md).
+
+## Decision records
+
+- [ADR 0001](adr/0001-modular-monolith.md): modular monolith
+- [ADR 0002](adr/0002-atlas-and-transactions.md): MongoDB Atlas and multi-document transactions
+- [ADR 0003](adr/0003-money-integer-paise.md): money as integer paise
+- [ADR 0004](adr/0004-javascript-esm-zod.md): JavaScript ES modules with Zod
+- [ADR 0005](adr/0005-independent-qa.md): independent QA, separate from developer tests

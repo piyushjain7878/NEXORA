@@ -1,0 +1,45 @@
+# Known limitations
+
+An honest list of what NEXORA does not do, does not do yet, or does with a known trade-off. It is
+updated whenever a batch lands.
+
+## By design
+
+- **Simulation only.** NEXORA does not process real money, connect to payment networks or hold any
+  banking licence or certification. It must not be used with real personal or financial data.
+- **One currency.** Only INR is supported. The data model stores a currency on every money record
+  so more can be added, but conversion and multi-currency accounts are out of scope.
+- **Single API process.** The design is a modular monolith ([ADR 0001](adr/0001-modular-monolith.md)).
+  Running several API instances would need shared state for rate limiting (for example Redis),
+  which is not introduced until it is needed.
+
+## Current state (end of Batch 0)
+
+- **No banking features yet.** Batch 0 is the foundation only: no users, authentication, accounts,
+  ledger or transfers. See [`roadmap.md`](roadmap.md).
+- **Client not checked in a browser.** The client builds and the dev server starts, but no one has
+  yet confirmed the landing page in a browser. It has no automated tests.
+- **Dependency audit pending.** Installing the development dependencies reported 18 moderate
+  vulnerabilities, not yet investigated. Runtime dependencies reported none.
+- **No continuous integration** and no git history yet.
+
+## Testing
+
+- **QA independence is procedural.** The import boundary is enforced by ESLint; who writes the
+  scenarios and the rule that Code0 never edits expected results are process rules, auditable
+  through git history and [`qa-results.md`](qa-results.md).
+- **A separate QA session is still an AI model.** Its independence comes from not seeing the
+  implementation and from the owner's review.
+- **QA runs in-process** against an in-memory database, not against a deployed environment.
+- **Jest's ES module support is experimental.** It works reliably here, but relies on a Node.js
+  flag and rules out module mocking.
+
+## Operational
+
+- **Development depends on Atlas being reachable**, including this machine's IP being in Atlas
+  Network Access.
+- **`trust proxy` is off.** If the API is ever deployed behind a reverse proxy, this must be
+  configured deliberately, or client IPs (and therefore IP rate limits) will be wrong.
+- **Hot system account (from Batch 2).** Every deposit and withdrawal will touch the same system
+  cash account, so those transactions conflict and are retried one after another. Acceptable at
+  simulation scale; a high-volume design would shard or batch that account.
