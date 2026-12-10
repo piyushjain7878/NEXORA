@@ -31,7 +31,7 @@ Categories: functional, negative, edge, security, concurrency, regression.
   3. Repeat both with `Authorization: Bearer not-a-jwt`.
 - **Expected result:** every request gets `401`, `error.code` `UNAUTHENTICATED`; the customer's
   sessions are not revoked.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-RBAC-002 — a customer is denied admin routes and authz_denied is recorded cleanly
 
@@ -46,7 +46,7 @@ Categories: functional, negative, edge, security, concurrency, regression.
   for C. None contains C's access token, password, refresh-cookie value or the text `Bearer `,
   and none has a key named password, token, cookie, authorization, headers or body. V's sessions
   are untouched and V's `/auth/me` is still `200`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-RBAC-003 — a customer with a fresh step-up still cannot use admin permissions
 
@@ -59,7 +59,7 @@ Categories: functional, negative, edge, security, concurrency, regression.
   3. C calls `GET /admin/security-events`.
 - **Expected result:** all three admin calls get `403 FORBIDDEN` (not `STEP_UP_REQUIRED`, not
   `200`). V's and C's sessions stay unrevoked.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-RBAC-004 — admin lists security events, paginated and newest first
 
@@ -80,7 +80,7 @@ Categories: functional, negative, edge, security, concurrency, regression.
   - Pages 1 and 2 are the first two and the next two items of the full list, with no overlap.
   - The type filter returns only `login_success` items (exactly 2). The userId filter returns only
     the admin's events.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-RBAC-005 — admin session revocation requires a current step-up
 
@@ -94,7 +94,7 @@ Categories: functional, negative, edge, security, concurrency, regression.
   3. Admin calls `POST /admin/users/:T/sessions/revoke` again.
 - **Expected result:** steps 1 and 3 both get `403 STEP_UP_REQUIRED`. T's sessions remain
   unrevoked in `auth_sessions`, and T's `/auth/me` is `200` after step 1.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-RBAC-006 — admin revocation with step-up kills the target's sessions; unknown user gives 404
 
@@ -106,16 +106,22 @@ Categories: functional, negative, edge, security, concurrency, regression.
 - **Steps:**
   1. Admin steps up, then calls `POST /admin/users/:T/sessions/revoke`.
   2. Call `/auth/me` with each of T's access tokens, and refresh with each of T's cookies.
-  3. Revoke T again. Then revoke `0123456789abcdef01234567` (an unknown user).
+  3. Revoke T again **without** a new step-up.
+  4. Step up, then revoke T again.
+  5. Step up, then revoke `0123456789abcdef01234567` (an unknown user); then revoke T once more
+     without a new step-up.
 - **Expected result:**
   - Step 1 gets `200`, `data` `{ revokedCount: 2 }`.
   - Every call in step 2 gets `401 UNAUTHENTICATED`, and all of T's `auth_sessions` have
     `revokedAt` set.
   - B's and the admin's `/auth/me` are still `200`.
   - Exactly one `admin_sessions_revoked` event names T.
-  - In step 3, the repeat gets `200 { revokedCount: 0 }` and the unknown user gets
-    `404 NOT_FOUND`.
-- **Status:** Draft
+  - Step 3 gets `403 STEP_UP_REQUIRED`: the grant from step 1 was single-use (owner decision
+    2026-12-10).
+  - Step 4 gets `200 { revokedCount: 0 }`.
+  - Step 5: the unknown user gets `404 NOT_FOUND`, and the follow-up gets `403 STEP_UP_REQUIRED`.
+    A grant accepted for authorization is spent even when the operation then fails.
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-RBAC-007 — /auth/me reports exactly the role's permissions
 
@@ -130,7 +136,7 @@ Categories: functional, negative, edge, security, concurrency, regression.
     `self:session:read` and `self:session:revoke`. No `audit:read`, `user:read:any`,
     `session:revoke:any` or `user:manage`.
   - Admin: `role` `ADMIN`, permissions exactly all eight from §6.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-RBAC-008 — admin bootstrap succeeds once and only once
 
@@ -154,7 +160,7 @@ Categories: functional, negative, edge, security, concurrency, regression.
     - exactly one successful `admin_bootstrap` event exists, for the admin's userId, with no
       password in it.
   - Step 4 gets `401 INVALID_CREDENTIALS`; the original password still works.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-RBAC-009 — public registration can never produce or take over an admin
 
@@ -173,7 +179,7 @@ Categories: functional, negative, edge, security, concurrency, regression.
   - Step 3 gets `202` with the same body as a fresh registration. Afterwards there is still one
     admin user, with role ADMIN and its name unchanged. The attacker's password gets
     `401 INVALID_CREDENTIALS`, and the original password signs in as `ADMIN`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-CSRF-001 — refresh and logout refuse requests without the CSRF conditions
 
@@ -198,7 +204,7 @@ Categories: functional, negative, edge, security, concurrency, regression.
     step 2.
   - Logout: the session is not revoked and the access token still works. Then a correct logout
     gets `204` and the token gets `401`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-CSRF-002 — lock and unlock refuse requests without the CSRF conditions
 
@@ -216,7 +222,7 @@ Categories: functional, negative, edge, security, concurrency, regression.
   - Unlock: there is no `nexora_rt` Set-Cookie and `lockedAt` stays set. `/auth/me` is still
     `401 SESSION_LOCKED`.
   - The correct-header retries succeed: lock `204`, unlock `200`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-CSRF-003 — login and registration enforce Origin only when present
 
@@ -231,7 +237,7 @@ Categories: functional, negative, edge, security, concurrency, regression.
 - **Expected result:** in step 1 every request gets `403 FORBIDDEN` and no user is created. In
   step 2, registration gets `202`; every login gets `403 FORBIDDEN`, with no `nexora_rt`, no
   `auth_sessions` document and no `login_success`. In step 3, both logins get `200`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-CSRF-004 — every login creates a new session; re-login in the same browser revokes the old one
 
@@ -247,13 +253,14 @@ Categories: functional, negative, edge, security, concurrency, regression.
   - S2 ≠ S1 and R2 ≠ R1, and S1 has `revokedAt` set.
   - R1 refresh gets `401 UNAUTHENTICATED`, and A1 gets `401 UNAUTHENTICATED`.
   - A2 gets `200`, and the jar refresh gets `200`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
-### QA-AUTH-CSRF-005 — a planted refresh cookie is never adopted (fixation)
+### QA-AUTH-CSRF-005 — a planted or foreign refresh cookie is never adopted or revoked (fixation)
 
 - **Category:** security
-- **Requirement:** auth.md §3 (`nexora_rt` is server-generated), §4.2, §8 (`tokenHash` is the
-  SHA-256 of the cookie)
+- **Requirement:** auth.md §3 (`nexora_rt` is server-generated), §4.2 (an incoming cookie is never
+  proof of identity; another user's session is never revoked at login; owner decision
+  2026-12-10), §8 (`tokenHash` is the SHA-256 of the cookie)
 - **Preconditions:** victim V registered. Attacker M registered and signed in (cookie RM).
 - **Steps:**
   1. V logs in with a request carrying `nexora_rt=<attacker-chosen value>`.
@@ -261,12 +268,15 @@ Categories: functional, negative, edge, security, concurrency, regression.
   3. Refresh with the planted value and with RM. Refresh with V's new cookie, then call
      `/auth/me` with the new access token.
 - **Expected result:**
-  - Both logins get `200` and issue a `nexora_rt` different from the planted value.
-  - No `refresh_tokens` document hashes to the planted value.
-  - M's session is revoked, because the request carried its valid cookie.
-  - The planted value and RM both get `401 UNAUTHENTICATED`.
+  - Both logins get `200` and issue a `nexora_rt` different from the planted value and from RM,
+    with `Path=/api/v1/auth`, so the browser's cookie is replaced.
+  - No `refresh_tokens` document hashes to the planted value, and the planted value gets
+    `401 UNAUTHENTICATED`.
+  - V's new session ID differs from M's.
+  - **M's session is not revoked**, and RM still refreshes with `200` from M's own browser.
+    Logging into one account never revokes another user's session.
   - V's new cookie gets `200`, and `/auth/me` is V.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-CSRF-006 — refresh and device cookies carry the required attributes
 
@@ -284,7 +294,7 @@ Categories: functional, negative, edge, security, concurrency, regression.
   - `nexora_dev`: `HttpOnly`, `SameSite=Strict`, `Path=/api/v1/auth`, `Max-Age=15552000`.
   - The refresh-token value never appears in a response body.
   - Logout sets `nexora_rt` with `Max-Age=0`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-CSRF-007 — CORS allows the web client's header only for the allowed origin
 
@@ -301,7 +311,7 @@ Categories: functional, negative, edge, security, concurrency, regression.
      `Access-Control-Allow-Headers` includes `x-nexora-client`.
   2. No `Access-Control-Allow-Origin` header.
   3. `403`, with no `Access-Control-Allow-Origin` header.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-AUD-001 — a full sign-in journey is fully audited
 
@@ -326,7 +336,7 @@ Categories: functional, negative, edge, security, concurrency, regression.
     - `severity` in {info, warning, high};
     - a string `requestId` and an `at`;
     - an `ipHash` that is not the raw IP.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-AUD-002 — no security event contains a secret or a raw IP
 
@@ -355,7 +365,7 @@ Categories: functional, negative, edge, security, concurrency, regression.
     - any stored `tokenHash`;
     - `198.51.100.77`.
   - No event has a key named password, token, cookie, authorization, headers, body or ip.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ## Change log
 
@@ -363,3 +373,5 @@ Only the spec owner changes a scenario. Record every change here and in `docs/qa
 
 - 2026-12-10 — QA-AUTH-RBAC-001…009, QA-AUTH-CSRF-001…007, QA-AUTH-AUD-001…002 — initial draft
   from auth.md (2026-12-10) and the owner's Phase 1 brief; separate QA session
+- 2026-12-10 — QA-AUTH-RBAC-006 (single-use step-up), QA-AUTH-CSRF-005 (another user's planted cookie is replaced, never revoked) — changed by owner decision; applied by Code0 as directed. See phase-1-auth.md and ADR 0006.
+- 2026-12-10 — all scenarios — approved and frozen by the owner

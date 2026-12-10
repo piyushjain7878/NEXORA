@@ -26,7 +26,7 @@
 RATE_LIMITED` with `Retry-After` = the full wait in whole seconds. At 1 ms before the end, it is
   still `429` with `Retry-After: 1`. At the end of the wait the attempt is accepted. The cap stays
   at 60 s.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-BF-002 — Correct password during a cooldown is refused unchecked and keeps the count
 
@@ -40,7 +40,7 @@ RATE_LIMITED` with `Retry-After` = the full wait in whole seconds. At 1 ms befor
 - **Expected result:** step 1 gets `429` with `Retry-After: 2`: no `data`, no `nexora_rt` or
   `nexora_dev` cookie, and no `auth_sessions` document. Step 2 gets `401`, then `429` with
   `Retry-After: 5`, so the counter reached 4 and was not reset. Step 3 gets `200`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-BF-003 — Unknown email gets an identical ladder and identical responses
 
@@ -54,7 +54,7 @@ RATE_LIMITED` with `Retry-After` = the full wait in whole seconds. At 1 ms befor
   IDs), the same headers (ignoring date, etag, request ID, content-length) and the same
   `Retry-After`. A `401` says `"Email or password is incorrect."`. No user is created for the
   unknown email.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-BF-004 — Failure count decays 15 minutes after the last failure
 
@@ -67,7 +67,7 @@ RATE_LIMITED` with `Retry-After` = the full wait in whole seconds. At 1 ms befor
 - **Expected result:** step 1 gets `401` (failure 4, not decayed), then `429` with
   `Retry-After: 5`. Step 2 gets `401` 3 times, all accepted at once, then `429` with
   `Retry-After: 2`. The count restarted at 1.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-BF-005 — A successful login resets the key it used
 
@@ -79,7 +79,7 @@ RATE_LIMITED` with `Retry-After` = the full wait in whole seconds. At 1 ms befor
   2. Send a wrong password 3 times, then attempt again.
 - **Expected result:** step 1 ends with `200`. Step 2 gets `401` 3 times with no wait, then `429`
   with `Retry-After: 2`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-BF-006 — IP key C tiers at 10, 20 and 30 failures across many emails
 
@@ -97,7 +97,7 @@ RATE_LIMITED` with `Retry-After` = the full wait in whole seconds. At 1 ms befor
   `Retry-After: 60` and the password is not checked; the fresh IP gets `200`, so the account is not
   locked out. In step 3: `200`, `401`, then `429` with `Retry-After: 60`, so success did not reset
   C.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-BF-007 — Failures from many IPs on one email still hit the email key
 
@@ -109,7 +109,7 @@ RATE_LIMITED` with `Retry-After` = the full wait in whole seconds. At 1 ms befor
   2. From another new IP, log in with the correct password.
 - **Expected result:** the ladder matches BF-001 even though no IP repeats. Step 2 gets `429` with
   `Retry-After: 60`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-BF-008 — Email variants share one throttling key
 
@@ -125,7 +125,7 @@ RATE_LIMITED` with `Retry-After` = the full wait in whole seconds. At 1 ms befor
      `ａｌｉｃｅ@ｅｘａｍｐｌｅ.ｃｏｍ`.
 - **Expected result:** step 1 gets `401` 3 times. Step 2 gets `429` with `Retry-After: 2` both
   times. Step 3 gets `401`, then `429` with `Retry-After: 5`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-BF-009 — With trustProxy 0, rotating X-Forwarded-For does not escape key C
 
@@ -137,7 +137,7 @@ RATE_LIMITED` with `Retry-After` = the full wait in whole seconds. At 1 ms befor
   2. Attempt with an 11th email and another new `X-Forwarded-For`.
 - **Expected result:** failures 1–10 get `401`. Step 2 gets `429` with `Retry-After: 2`, and it is
   still `429` at 1 ms before the 2 s end. All requests count against the one socket IP.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-BF-010 — The owner's recognised device logs in while key A is cooling down
 
@@ -152,7 +152,7 @@ RATE_LIMITED` with `Retry-After` = the full wait in whole seconds. At 1 ms befor
   4. The attacker attempts again. The owner tries once more with no cookie.
 - **Expected result:** step 2 gets `429` with `Retry-After: 60`. Step 3 gets `200`. Step 4 gets
   `429` with `Retry-After: 60` for both, because a key-B success does not reset key A.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-BF-011 — A device cookie issued to another account does not give a fresh key
 
@@ -167,7 +167,7 @@ RATE_LIMITED` with `Retry-After` = the full wait in whole seconds. At 1 ms befor
   4. Advance 2 s. Send a wrong password with mallory's cookie, then attempt with no cookie.
 - **Expected result:** steps 2–3 get `429` with `Retry-After: 2`. Step 4 gets `401`, then `429`
   with `Retry-After: 5`: the attempt that carried mallory's cookie counted on key A.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-BF-012 — The coarse limiter allows N /auth requests per minute per IP, then recovers
 
@@ -182,7 +182,7 @@ RATE_LIMITED` with `Retry-After` = the full wait in whole seconds. At 1 ms befor
 - **Expected result:** step 1 gets `401` or `202`. Step 2 gets `429 RATE_LIMITED`, each with an
   integer `Retry-After` of 1–60. Step 3 gets `401` (the limit is per IP). Step 4 gets `401`, so the
   limiter recovered.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-BF-013 — No permanent lockout: after the 60 s cap the correct password works
 
@@ -195,7 +195,7 @@ RATE_LIMITED` with `Retry-After` = the full wait in whole seconds. At 1 ms befor
 - **Expected result:** after failures 7–12 the wait stays exactly 60 s. Step 2 gets `429` with
   `Retry-After: 60`, then `429` with `Retry-After: 1`, then `200`. The user's `status` is
   unchanged.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-BF-014 — Failures and throttles are audited without secrets
 
@@ -210,8 +210,9 @@ RATE_LIMITED` with `Retry-After` = the full wait in whole seconds. At 1 ms befor
   `login_throttled` event (outcome `blocked`). Every event has a string `ipHash` that does not
   contain the raw IP, and a severity of `info`, `warning` or `high`. No event anywhere contains the
   wrong password, the correct password or the raw IP.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ## Change log
 
 - 2026-12-10 — QA-AUTH-BF-001…014 — created (Draft) by separate QA session
+- 2026-12-10 — all scenarios — approved and frozen by the owner, no changes

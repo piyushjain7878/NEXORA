@@ -402,11 +402,19 @@ describe('RBAC and admin surface', () => {
     );
     expect(revokedEvents).toHaveLength(1);
 
+    // Owner decision 2026-12-10: a step-up grant is single-use for every protected operation.
+    // The grant above was consumed, so a repeat without a new step-up is refused.
+    expectError(await adminRevoke(admin, laptop.userId), 403, 'STEP_UP_REQUIRED');
+
+    expect((await stepUp(admin)).status).toBe(200);
     const again = await adminRevoke(admin, laptop.userId);
     expect(again.status).toBe(200);
     expect(again.body.data).toEqual({ revokedCount: 0 });
 
+    expect((await stepUp(admin)).status).toBe(200);
     expectError(await adminRevoke(admin, UNKNOWN_USER_ID), 404, 'NOT_FOUND');
+    // The grant was accepted for authorization, so it is spent even though the target was unknown.
+    expectError(await adminRevoke(admin, laptop.userId), 403, 'STEP_UP_REQUIRED');
   });
 
   test('QA-AUTH-RBAC-007 — /auth/me lists exactly the role permissions', async () => {
@@ -644,7 +652,7 @@ describe('CSRF, Origin and session fixation', () => {
     expect((await cookiePost(second, 'refresh')).status).toBe(200);
   });
 
-  test('QA-AUTH-CSRF-005 — a planted refresh cookie is never adopted', async () => {
+  test('QA-AUTH-CSRF-005 — a planted or foreign refresh cookie is never adopted or revoked', async () => {
     const victim = customerCreds(28);
     expect((await register(victim)).status).toBe(202);
     const attacker = await newCustomer(29);
@@ -669,11 +677,17 @@ describe('CSRF, Origin and session fixation', () => {
       .set('Cookie', `nexora_rt=${attacker.rt}`)
       .send({ email: victim.email, password: victim.password });
     expect(res2.status).toBe(200);
-    const issued2 = cookieFrom(res2, 'nexora_rt').value;
+    // Owner decision 2026-12-10: an incoming cookie is never proof of identity, and logging in
+    // must not revoke ANOTHER user's session. The browser's cookie is replaced (same name and
+    // path), and the newly authenticated user gets a fresh session.
+    const replaced = cookieFrom(res2, 'nexora_rt');
+    const issued2 = replaced.value;
     expect(issued2).not.toBe(attacker.rt);
+    expect(replaced.attrs).toContain('path=/api/v1/auth');
     expect(res2.body.data.session.id).not.toBe(attacker.sessionId);
-    expect(isRevoked(await sessionDoc(attacker.sessionId))).toBe(true);
-    expectError(await refreshWith(attacker.rt, attacker.ip), 401, 'UNAUTHENTICATED');
+    expect(isRevoked(await sessionDoc(attacker.sessionId))).toBe(false);
+    // The attacker's own browser (holding RM) is unaffected.
+    expect((await refreshWith(attacker.rt, attacker.ip)).status).toBe(200);
 
     const refreshed = await refreshWith(issued2, victim.ip);
     expect(refreshed.status).toBe(200);

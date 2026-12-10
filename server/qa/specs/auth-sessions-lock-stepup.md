@@ -41,7 +41,7 @@
 - **Expected result:** step 1 `204`, empty body, `nexora_rt` cleared; `auth_sessions[S].revokedAt`
   set. Step 2 `401 UNAUTHENTICATED`. Step 3 `401 UNAUTHENTICATED`, cookie cleared. Variant:
   logout `204`, S′ revoked, refresh with R1 `401 UNAUTHENTICATED`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-REV-002 — Logout with no cookie or an unknown cookie still returns 204
 
@@ -54,7 +54,7 @@
   3. `GET /auth/me` with S's access token.
 - **Expected result:** steps 1 and 2 each give `204` and clear `nexora_rt`. Step 3 `200` (no
   unrelated session revoked).
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-REV-003 — Logout-all from device 1 revokes every session of the user
 
@@ -69,7 +69,7 @@
 - **Expected result:** step 1 `204`, `nexora_rt` cleared. Step 2 both `401 UNAUTHENTICATED`.
   Step 3 both `401 UNAUTHENTICATED` with the cookie cleared. `revokedAt` set on D1 and D2. Step 4
   `200`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-REV-004 — Session list shows only the caller's live sessions, without secrets
 
@@ -86,7 +86,7 @@
   In step 1 `current` is true only for D1; in step 2 only for D2. D1 `createdAt` = T1 and
   `absoluteExpiresAt` = T1 + 7 days. D2 `userAgent` is the first 200 characters of the UA sent.
   The body contains no IP address, no refresh-token value and no token hash.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-REV-005 — Deleting a session that is not the caller's to delete gives 404
 
@@ -101,7 +101,7 @@
   5. Then, as V: `GET /auth/me` and `POST /auth/refresh`.
 - **Expected result:** steps 1–3 and the second call in step 4 each give `404 NOT_FOUND`. DV's
   `revokedAt` stays unset. Step 5: `200` and `200`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-REV-006 — Revoking your own other session, then the current session
 
@@ -117,7 +117,7 @@
 - **Expected result:** step 1 `204`. Step 2: D2 gets `401 UNAUTHENTICATED` for both (refresh
   clears the cookie); D1 gets `200`. Step 3 `204`. Step 4 `401 UNAUTHENTICATED` for both. Both
   sessions have `revokedAt` set.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-REV-007 — Area D audit events are recorded and contain no secrets
 
@@ -137,7 +137,7 @@
   `outcome: success`. Lock, unlock, step-up, password-change and logout events carry
   `sessionId` = D1; `logout_all` carries D4. No event (serialised) contains P1, P2, PW, any access
   token, any refresh-cookie value, any SHA-256 hash of a refresh-cookie value, or U's raw IP.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-LOCK-001 — Activity keeps a session active; 16 minutes without activity locks it
 
@@ -152,7 +152,7 @@
      refresh.
 - **Expected result:** steps 1–3 all `200`. Step 4: bearer gives `401 SESSION_LOCKED`; refresh
   gives `401 SESSION_LOCKED` and does **not** clear `nexora_rt`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-LOCK-002 — Refresh calls alone do not count as activity
 
@@ -164,7 +164,7 @@
   2. At T0+16 min: `GET /auth/me` with the token from 12 min, then refresh.
 - **Expected result:** step 1 all `200`. Step 2: `401 SESSION_LOCKED` for both; the cookie is
   not cleared.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-LOCK-003 — POST /auth/lock locks the session immediately
 
@@ -180,7 +180,7 @@
 - **Expected result:** step 1 `204`; `lockedAt` set, `revokedAt` unset. Step 2: both
   `401 SESSION_LOCKED` (activity cannot bypass the lock). Step 3 `401 SESSION_LOCKED`, cookie
   kept. Step 4 `204`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-LOCK-004 — Unlocking with the correct password restores the session
 
@@ -195,7 +195,7 @@
 - **Expected result:** step 1 `200`. `accessToken` is a string; `accessTokenExpiresAt` = now +
   300 s. A new `nexora_rt` is set, differs from the old one and is not cleared. `lockedAt` is
   cleared. Step 2 `200` with `session.idleExpiresAt` = T0+10 min + 24 h. Step 3 `200`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-LOCK-005 — Wrong unlock passwords: 401, cooldown 429, 5th failure revokes
 
@@ -214,7 +214,7 @@
   with `Retry-After: 2`; the password is not checked. Step 3 `401 SESSION_LOCKED` (still
   locked). Step 4 `401 INVALID_CREDENTIALS`. Step 5 `401 UNAUTHENTICATED`, cookie cleared,
   `revokedAt` set. Step 6 both `401 UNAUTHENTICATED`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-LOCK-006 — A lock is not expiry, but expiry ends the chance to unlock
 
@@ -226,7 +226,7 @@
   2. (b) Separate run: advance 24 h + 1 min; unlock with P1; refresh.
 - **Expected result:** (a) `200`, then `200`. (b) unlock `401 UNAUTHENTICATED`; refresh
   `401 UNAUTHENTICATED` (not `SESSION_LOCKED`) with the cookie cleared.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-STEP-001 — Password change without step-up is refused; login is not step-up
 
@@ -243,7 +243,7 @@
 - **Expected result:** step 1 `stepUpValidUntil: null`. Steps 2–4: the failed step-up gives
   `401 INVALID_CREDENTIALS`; every password change gives `403 STEP_UP_REQUIRED`. Step 5: P1 `200`,
   P2 `401 INVALID_CREDENTIALS` (password unchanged).
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-STEP-002 — Step-up lasts 300 s, for its own session only
 
@@ -258,7 +258,7 @@
   5. Log in with P1.
 - **Expected result:** step 1 `200`, `stepUpValidUntil` = T0 + 300 s. Step 2 shows the same
   value. Step 3 `403 STEP_UP_REQUIRED`. Step 4 `403 STEP_UP_REQUIRED`. Step 5 `200`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-STEP-003 — Successful password change
 
@@ -274,7 +274,7 @@
 - **Expected result:** step 1 `204`, empty body. Step 2 `401 UNAUTHENTICATED` for both, D2's
   cookie cleared, D2 `revokedAt` set. Step 3 all `200`; D1 not revoked. Step 4
   `403 STEP_UP_REQUIRED` (step-up consumed). Step 5: P1 `401 INVALID_CREDENTIALS`, P2 `200`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-STEP-004 — Rejected password changes leave everything unchanged
 
@@ -293,7 +293,7 @@
 - **Expected result:** steps 1–6 `400 VALIDATION_ERROR`; steps 2–6 include
   `details[].path = body.newPassword`. Step 7 `401 INVALID_CREDENTIALS` (the 400s did not consume
   the step-up). Step 8: `200`; P1 `200`; P2 `401`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-STEP-005 — Five wrong step-up passwords revoke the session (counter shared with unlock)
 
@@ -312,9 +312,10 @@
   `401 UNAUTHENTICATED`; `revokedAt` set. Step 4 all `401 UNAUTHENTICATED`, cookie cleared.
   (b) `401 INVALID_CREDENTIALS` ×3; lock `204`; 4th failure `401 INVALID_CREDENTIALS`; 5th
   `401 UNAUTHENTICATED`, cookie cleared, session revoked.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ## Change log
 
 - 2026-12-10 — QA-AUTH-REV-001…007, QA-AUTH-LOCK-001…006, QA-AUTH-STEP-001…005 — created from
   auth.md (approved 2026-12-10) by a separate QA session; pending the spec owner's approval
+- 2026-12-10 — all scenarios — approved and frozen by the owner, no changes

@@ -142,3 +142,5 @@ client/src/
 - [ADR 0003](adr/0003-money-integer-paise.md): money as integer paise
 - [ADR 0004](adr/0004-javascript-esm-zod.md): JavaScript ES modules with Zod
 - [ADR 0005](adr/0005-independent-qa.md): independent QA, separate from developer tests
+- [ADR 0006](adr/0006-refresh-concurrency-session-switching-step-up.md): refresh concurrency,
+  browser account switching and single-use step-up

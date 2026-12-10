@@ -24,7 +24,7 @@
 - **Expected result:** 14 and 129 → `400 VALIDATION_ERROR`, `details[].path` contains
   `body.password`, the body does not echo the password, no `users` document. 15 and 128 → `202`
   with the exact §4.1 body, no `Set-Cookie`, exactly one `users` document, and login → `200`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-REG-002 — Length counts code points, not UTF-16 units (emoji)
 
@@ -39,7 +39,7 @@
 - **Expected result:** 14 cp → 400, 15 cp → 202, 128 cp → 202, 129 cp → 400 (policy error on
   `body.password`). Login with the full 128-cp password → 200; both truncated forms →
   `401 INVALID_CREDENTIALS`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-REG-003 — NFKC is applied before the length is counted
 
@@ -53,7 +53,7 @@
   4. Register `'ﬁ'` + 127 ASCII (128 cp raw, 129 cp after NFKC).
 - **Expected result:** step 1 → 202; step 2 → 200; steps 3 and 4 → `400 VALIDATION_ERROR` on
   `body.password` and no user created.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-REG-004 — An over-long password is rejected, never truncated
 
@@ -69,7 +69,7 @@
 - **Expected result:** 1 → 400 on `body.password`, no `users`/`user_credentials` documents;
   2 → `401 INVALID_CREDENTIALS`; 3 → 401 then 200; 4 → 400 (not 202), the stored hash is unchanged
   and P128 still logs in.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-REG-005 — Breached, common, contextual and patterned passwords are blocked
 
@@ -88,7 +88,7 @@
 - **Expected result:** every step-1 and step-2 retry → `400 VALIDATION_ERROR` on `body.password`
   (same for existing and new email), body does not echo the password; the compliant registration
   → 202. Control → 202 and logs in (no composition rules; a 7-run is allowed).
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-REG-006 — Unknown fields are rejected; public registration is always CUSTOMER
 
@@ -102,7 +102,7 @@
 - **Expected result:** every step-1 request → `400 VALIDATION_ERROR` with no user created. Step 2
   → 202; the stored `users.role` is `CUSTOMER`; login `data.user.role` is `CUSTOMER`; exactly one
   ADMIN exists (the bootstrap one).
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-REG-007 — Duplicate registration: identical 202, nothing changes
 
@@ -114,7 +114,7 @@
   2. Log in with P2, then with P1.
 - **Expected result:** both registrations → 202 with identical bodies and no `Set-Cookie`; one
   `users` document; `fullName`, `role` and `passwordHash` unchanged; P2 → 401, P1 → 200.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-REG-008 — Passwords are stored only as salted Argon2id
 
@@ -126,7 +126,7 @@
   2. Read `user_credentials`, `users` and `security_events`.
 - **Expected result:** two credentials, each `passwordHash` starts `$argon2id$`; the hashes differ
   (per-user salt); P does not appear in any document of the three collections.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-LOGIN-001 — Successful login response shape and cookies
 
@@ -142,7 +142,7 @@
   `nexora_dev`, both `HttpOnly`, `SameSite=Strict`, `Path=/api/v1/auth`. The body contains neither
   the password, a hash nor the refresh-token value. An `auth_sessions` document with that `_id`
   belongs to the user.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-LOGIN-002 — Unknown email and wrong password are indistinguishable
 
@@ -156,7 +156,7 @@
 - **Expected result:** all → `401 INVALID_CREDENTIALS`, message `"Email or password is
 incorrect."`, no `Set-Cookie`; bodies identical (after removing `requestId`); header sets
   identical except `Date`, `ETag`, `Content-Length`, request-id and rate-limit-reset headers.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-LOGIN-003 — Normalised email equivalence at login
 
@@ -170,7 +170,7 @@ incorrect."`, no `Set-Cookie`; bodies identical (after removing `requestId`); he
   3. Register `ａｌｉｃｅ@example.com` with P2; log in with P2.
 - **Expected result:** every step-1 login → 200 with the same `user.id`; step 2 → 401;
   step 3 → 202, still one `users` document, P2 → 401.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-LOGIN-004 — No timing side channel between unknown email and wrong password
 
@@ -187,9 +187,10 @@ incorrect."`, no `Set-Cookie`; bodies identical (after removing `requestId`); he
   the 150 ms bound tolerates CI noise; the ratio catches the classic bug (skipping the hash for
   unknown users is typically a ≥10× gap even when test Argon2 parameters are cheap); +5 ms
   smoothing stops two very fast medians from failing on jitter.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ## Change log
 
 - 2026-12-10 — QA-AUTH-REG-001…008, QA-AUTH-LOGIN-001…004 — created (Draft) by separate QA
   session; pending owner approval
+- 2026-12-10 — all scenarios — approved and frozen by the owner, no changes

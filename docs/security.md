@@ -96,10 +96,18 @@ implemented and tested.
 - **The server enforces the auto-lock too.** The frontend timer alone could be bypassed by
   reloading the page. The server locks a session after 15 minutes without recorded activity, and
   unlocking needs the password.
-- **One-time refresh grace.** Tabs that refresh at the same moment would otherwise look like token
-  theft. The most recently rotated token may be presented once within 10 s; that returns `409`
-  with no tokens. Anything else is reuse and revokes the whole session family. No path ever
-  returns a second valid successor token.
+- **Refresh grace for concurrent tabs.** Tabs that refresh at the same moment would otherwise look
+  like token theft.
+  - Within `[rotatedAt, rotatedAt + 10 s)`, the just-replaced token may be presented any number of
+    times. Each presentation gets `409` with no tokens, no cookie change and no revocation.
+  - At 10 s or later, or for any older token, a presentation is reuse and revokes the whole
+    session family.
+  - No path ever returns a second valid successor token.
+  - Accepted trade-off: replay detection is less conclusive inside the window. See
+    [ADR 0006](adr/0006-refresh-concurrency-session-switching-step-up.md).
+- **An incoming refresh cookie is never proof of identity.** Logging in to a different account in
+  the same browser replaces the cookie and creates a fresh session. It never revokes the other
+  user's session ([ADR 0006](adr/0006-refresh-concurrency-session-switching-step-up.md)).
 - **Uniform registration response.** Without an email channel, "email already registered" would
   reveal which accounts exist. Registration therefore always answers `202` with the same body.
 - **Shared throttle state in MongoDB.** Redis is not installed, and no local installs are allowed.
@@ -118,8 +126,11 @@ implemented and tested.
 - A new session ID on every login, so a session cannot be fixed in advance.
 - Strict schemas, which reject `role` at registration.
 - Permission-based authorization from a single role-to-permission matrix.
-- Step-up verification valid for 300 s, optionally consumed on use, with the session revoked
-  after 5 failed step-up or unlock attempts.
+- **Step-up verification.**
+  - A grant is valid for 300 s and is **single-use for every protected operation**.
+  - It is consumed only after authentication, the permission check and request validation have
+    passed ([ADR 0006](adr/0006-refresh-concurrency-session-switching-step-up.md)).
+  - The session is revoked after 5 failed step-up or unlock attempts.
 - An append-only security audit log that never stores secrets or raw IPs.
 
 **Limitations that remain after Phase 1** (see [`limitations.md`](limitations.md)):

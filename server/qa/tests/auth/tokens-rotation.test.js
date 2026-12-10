@@ -418,12 +418,13 @@ test('QA-AUTH-ROT-002 refresh_tokens stores sha256-hex hashes and never the plai
   for (const value of [s.rt, r1.rt, r2.rt]) expect(dump).not.toContain(value);
 });
 
-test('QA-AUTH-ROT-003 replaying the previous token once within 10 s gives 409', async () => {
+test('QA-AUTH-ROT-003 replaying the previous token within 10 s gives 409', async () => {
   const s = await signIn();
   await advance(MINUTE);
   const r1 = await rotate(s.rt);
 
-  await advance(10 * SECOND); // "at most 10 s ago" is inclusive
+  // Owner decision 2026-12-10: the window is [rotation, rotation + 10 s); exactly 10 s is reuse.
+  await advance(10 * SECOND - 1);
   const replay = await refresh(s.rt);
   expect(replay.status).toBe(409);
   expect(errorCode(replay)).toBe('REFRESH_CONFLICT');
@@ -436,29 +437,38 @@ test('QA-AUTH-ROT-003 replaying the previous token once within 10 s gives 409', 
   await expectNotRevoked(s.sessionId);
 });
 
-test('QA-AUTH-ROT-004 a second replay inside the 10 s window is reuse', async () => {
+test('QA-AUTH-ROT-004 repeated replays inside the 10 s window stay 409 and revoke nothing', async () => {
   const s = await signIn();
   const r1 = await rotate(s.rt);
 
+  // Owner decision 2026-12-10: any number of presentations of the just-replaced token within
+  // the window get 409, never revoke, and never clear the cookie.
   await advance(2 * SECOND);
   const first = await refresh(s.rt);
   expect(first.status).toBe(409);
   expect(errorCode(first)).toBe('REFRESH_CONFLICT');
+  expect(rtCookieOf(first)).toBeUndefined();
 
   await advance(SECOND);
   const second = await refresh(s.rt);
-  await expectReuse(second, {
-    sessionId: s.sessionId,
-    newestRt: r1.rt,
-    newestAccess: r1.accessToken,
-  });
+  expect(second.status).toBe(409);
+  expect(errorCode(second)).toBe('REFRESH_CONFLICT');
+  expect(second.body?.data?.accessToken).toBeUndefined();
+  expect(rtCookieOf(second)).toBeUndefined();
+
+  await expectNotRevoked(s.sessionId);
+  expect(await reuseEvents(s.sessionId)).toHaveLength(0);
+  expect((await me(r1.accessToken)).status).toBe(200);
+  await rotate(r1.rt);
+  await expectNotRevoked(s.sessionId);
 });
 
-test('QA-AUTH-ROT-005 replaying the previous token after 10 s is reuse', async () => {
+test('QA-AUTH-ROT-005 replaying the previous token at exactly 10 s is reuse', async () => {
   const s = await signIn();
   const r1 = await rotate(s.rt);
 
-  await advance(11 * SECOND);
+  // Owner decision 2026-12-10: at exactly 10 s or later the replay is treated as reuse.
+  await advance(10 * SECOND);
   const replay = await refresh(s.rt);
   await expectReuse(replay, {
     sessionId: s.sessionId,
@@ -498,22 +508,25 @@ test('QA-AUTH-ROT-007 two concurrent refreshes give one 200 and one 409, no reus
   await expectNotRevoked(s.sessionId);
 });
 
-test('QA-AUTH-ROT-008 ten parallel refreshes give exactly one 200 and one successor', async () => {
+test('QA-AUTH-ROT-008 ten parallel refreshes: one 200, nine 409, one successor, no revocation', async () => {
   const s = await signIn();
   const v0Doc = await qa.db.findOne('refresh_tokens', { tokenHash: sha256Hex(s.rt) });
   expect(v0Doc).toBeTruthy();
 
   const results = await Promise.all(Array.from({ length: 10 }, () => refresh(s.rt)));
 
+  // Owner decision 2026-12-10: legitimate parallel refreshes within the grace window never end
+  // the session. Exactly one rotates; every other request gets 409 with no token and no cookie.
   const ok = results.filter((r) => r.status === 200);
   expect(ok).toHaveLength(1);
   const others = results.filter((r) => r.status !== 200);
+  expect(others).toHaveLength(9);
   for (const r of others) {
-    expect([409, 401]).toContain(r.status);
-    expect(errorCode(r)).toBe(r.status === 409 ? 'REFRESH_CONFLICT' : 'UNAUTHENTICATED');
+    expect(r.status).toBe(409);
+    expect(errorCode(r)).toBe('REFRESH_CONFLICT');
     expect(r.body?.data?.accessToken).toBeUndefined();
+    expect(rtCookieOf(r)).toBeUndefined();
   }
-  expect(others.filter((r) => r.status === 409).length).toBeLessThanOrEqual(1);
 
   const issued = results.map((r) => rtCookieOf(r)).filter(isLiveCookie);
   expect(issued).toHaveLength(1);
@@ -523,18 +536,18 @@ test('QA-AUTH-ROT-008 ten parallel refreshes give exactly one 200 and one succes
   const newer = (await qa.db.find('refresh_tokens', { sessionId: s.sessionId })).filter(
     (d) => d.generation > v0Doc.generation,
   );
-  expect(newer.length).toBeLessThanOrEqual(1);
+  expect(newer).toHaveLength(1);
 
-  // ≥ 8 re-presentations of a rotated token are reuse under auth.md §4.3.
-  expect(others.filter((r) => r.status === 401).length).toBeGreaterThanOrEqual(8);
-  const session = await qa.db.findOne('auth_sessions', { _id: s.sessionId });
-  expect(session.revokedAt).toBeTruthy();
-  const events = await reuseEvents(s.sessionId);
-  expect(events.length).toBeGreaterThanOrEqual(1);
-  for (const e of events) expect(e.severity).toBe('high');
+  await expectNotRevoked(s.sessionId);
+  expect(await reuseEvents(s.sessionId)).toHaveLength(0);
 
-  await expectUnauthenticated(refresh(s.rt));
-  await expectUnauthenticated(refresh(winnerRt));
+  // Still inside the window: the old token is still only a conflict; the winner rotates.
+  const late = await refresh(s.rt);
+  expect(late.status).toBe(409);
+  expect(errorCode(late)).toBe('REFRESH_CONFLICT');
+  expect(rtCookieOf(late)).toBeUndefined();
+  await rotate(winnerRt);
+  await expectNotRevoked(s.sessionId);
 });
 
 test('QA-AUTH-ROT-009 token_rotated events are recorded and hold no token material', async () => {

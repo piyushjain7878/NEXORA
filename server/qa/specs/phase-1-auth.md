@@ -1,8 +1,8 @@
 # QA scenarios: Phase 1 authentication and sessions (index)
 
 - **Module:** Authentication and sessions (Phase 1)
-- **Contract:** [`docs/api/auth.md`](../../../docs/api/auth.md), as committed in `bea761d`
-  (2026-12-10).
+- **Contract:** [`docs/api/auth.md`](../../../docs/api/auth.md), as committed in `bea761d` and
+  revised with the owner's decisions of 2026-12-10, in the same commit as this freeze.
 - **Requirements covered:** the owner's Phase 1 brief, steps 2–8.
 - **Spec owner:** the project owner.
 - **Designed by:** separate QA sessions (Code0's Test Writer specialist). There were five
@@ -10,11 +10,27 @@
 - **Designed without access to `server/src`:** yes. The implementation did not exist when the
   scenarios were written.
 - **Date:** 2026-12-10.
-- **Status:** **Draft. Awaiting the owner's review and approval of the expected results.**
+- **Status:** **Approved and frozen** (owner, 2026-12-10).
 
-Code0 wrote this index and the QA support layer. Code0 did not write or change any scenario or
-expected result. Each area file is the QA session's output, stored verbatim; the only change is
-formatting by Prettier (whitespace only).
+Code0 wrote this index and the QA support layer. Each area file is the QA session's output, stored
+verbatim apart from these changes:
+
+- formatting by Prettier (whitespace only);
+- one lint-only edit (see the change log);
+- the scenarios the owner changed by decision on 2026-12-10, which Code0 edited exactly as directed
+  and recorded in the change log below.
+
+Code0 made no other change to any scenario or expected result.
+
+## Freeze rule
+
+The expected results in the five area files and their tests are **frozen**.
+
+- They are never changed to fit how the implementation behaves.
+- If the implementation fails a frozen test, the implementation is fixed.
+- An expected result may change only if the owner decides that the requirement itself was wrong.
+  Every such change is recorded in the change log below and in `docs/qa-results.md`.
+- Independent QA policy: ADR 0005.
 
 ## Area specs
 
@@ -46,69 +62,66 @@ formatting by Prettier (whitespace only).
 - **CSRF and session security:** area E, plus area C for cookie attributes.
 - **Step-up authentication:** area D, plus area E for admin step-up.
 
-## Open questions for the owner
+## Resolved questions (owner decisions, 2026-12-10)
 
-The QA sessions raised these. In every case the tests currently assert the **stricter** reading of
-the contract. Only the owner may change a scenario. Any change goes in the area file and in the
-change log below.
+The QA sessions raised these questions. The owner resolved all of them on 2026-12-10, and the
+contract (`docs/api/auth.md`) now states each answer. ADR 0006 records the reasoning.
 
-1. **Concurrent refresh with more than two requests (area C, ROT-008).**
-   - Contract section 4.3 says the second presentation of a just-rotated token within 10 s counts
-     as reuse.
-   - So 10 truly parallel refreshes revoke the session, and even the winner's new token stops
-     working. The test asserts exactly that.
-   - This conflicts with the brief: "Do not incorrectly classify legitimate concurrent requests as
-     token reuse."
-   - _Code0's view, for the owner to decide:_ change section 4.3 so that **any number** of
-     presentations of the just-rotated token within 10 s get `409` and none revokes. Reuse would
-     still be detected after 10 s, and for older tokens. No path would ever return a second valid
-     token, so security is unchanged.
-2. **Login password over 1,024 characters (area A).** Should it be `400` or `401`? Only 1,024 is
-   tested, and it expects `401`.
-3. **Sequential runs (area A).** Should descending runs (`87654321`) and keyboard runs
-   (`qwertyui`) also be blocked? They are not asserted today.
-4. **Exact boundaries (areas B and C).** The QA sessions chose these readings:
-   - decay at exactly 15:00 after the last failure counts as decayed;
-   - the 10 s grace window includes exactly 10,000 ms;
-   - when several throttling keys are cooling down at once, `Retry-After` is the longest wait;
-   - a `429` never extends the wait.
-5. **Gaps suggested for follow-up scenarios** (not covered today):
-   - the timing of a new versus a duplicate registration;
-   - atomic counting of parallel wrong passwords at the second failure;
-   - key B's own ladder;
-   - the registration limit of 10 per hour per IP;
-   - `503` when the hashing queue is full.
-6. **Clearing a cookie (area C).** The test requires a `Max-Age=0` attribute, as contract
-   section 3 says. This is not a dispute; it is recorded so the implementation follows it.
-
-7. **Area D.**
-   - **Response shape.** Is `GET /auth/sessions` `data` the list itself, or `{ sessions: [...] }`?
-     The test accepts both.
-   - **Failed requests and step-up.** Does a rejected (`400`) password change consume the step-up?
-     The test assumes it does not.
-   - **Do `429` attempts count as failures** for unlock and step-up? The test assumes they do not.
-   - **Locked and idle-expired at once.** The test expects `401 UNAUTHENTICATED` rather than
-     `SESSION_LOCKED`.
-   - **Session ID on `session_revoked`.** Is it the caller's session or the revoked one? Not
-     asserted.
-
-8. **Area E.**
-   - **A cookie planted from another user.** Should a login that carries another user's valid
-     `nexora_rt` revoke that other user's session? The test (CSRF-005) asserts the literal
-     reading of section 4.2: yes. Please confirm this is intended.
-   - **Admin revoke and step-up.** Admin revocation does not consume the step-up, because only
-     password change does. A second revoke therefore returns `200 { revokedCount: 0 }`.
-   - **Event fields.** Is `userId` on `admin_sessions_revoked` the actor or the target? The test
-     accepts the target ID anywhere in the event. What `outcome` does `csrf_rejected` carry? The
-     test only asserts that it is not `success`.
-   - **Exact counts.** One `authz_denied` event per denied request.
-   - **Stricter choices made:**
-     - `Origin` must match exactly, so a different scheme, a suffix-spoofed host or `null` are all
-       rejected;
+1. **Concurrent refresh (ROT-003, ROT-004, ROT-005, ROT-008): changed.**
+   - Any number of presentations of the just-replaced token inside `[rotatedAt, rotatedAt + 10 s)`
+     get `409 REFRESH_CONFLICT`. They receive no token, no cookie change and no revocation.
+   - Exactly one request rotates, and no second successor is ever issued.
+   - At exactly 10 s or later, or for any older generation, a presentation is reuse: the whole
+     family is revoked and a `high` event is recorded.
+   - Grace covers only the just-replaced generation.
+   - The frontend coordinates refreshes.
+   - Trade-off accepted: replay detection is less conclusive inside the window.
+2. **Password over 1,024 characters at login, step-up or unlock:** `400`. 129–1,024 characters is
+   an ordinary failed attempt (`401`). Setting a password over 128 characters is `400`.
+   REG-004 is unchanged.
+3. **Descending and keyboard sequences:** blocked only when they appear in the offline blocklist.
+   No scenario changes.
+4. **Boundaries:**
+   - anything with an expiry time is expired when `now >= expiresAt`, so decay at exactly 15:00
+     counts as decayed;
+   - the grace window **excludes** exactly 10,000 ms (ROT-003 and ROT-005 were adjusted to this);
+   - `Retry-After` is the longest wait;
+   - a `429` never counts and never extends a wait.
+5. **Gaps for follow-up scenarios** (not covered in the frozen set): the timing of a new versus a
+   duplicate registration, atomic counting at the second failure, key B's own ladder, the
+   registration limit of 10 per hour per IP, and `503` when the hashing queue is full. These may be
+   added as **new** scenarios; adding them does not change frozen ones.
+6. **Clearing a cookie:** `Max-Age=0`, as specified. Any `401 UNAUTHENTICATED` from a cookie
+   endpoint clears the cookie; a `409` never does.
+7. **Area D:**
+   - **`GET /auth/sessions`:** `data` is the array itself.
+   - **Rejected password change and step-up:** a rejected (`400`) password change does not consume
+     the step-up. STEP-004 is unchanged.
+   - **`429` attempts:** they do not count as failures.
+   - **Locked and idle-expired at once:** `401 UNAUTHENTICATED`.
+   - **`session_revoked.sessionId`:** the revoked session.
+8. **Area E:**
+   - **CSRF-005: changed.** A login never revokes another user's session because of a refresh
+     cookie it carried. The browser's cookie is replaced, a fresh session is created, and the
+     replaced cookie can no longer reach the other session from that browser. An incoming cookie
+     is never proof of identity.
+     - If the cookie belongs to the **same** user, that user's earlier session is revoked, as
+       before (area E fixation scenario).
+   - **RBAC-006: changed.** Step-up grants are single-use for every protected operation,
+     including admin revoke. Each request is processed in this order: authenticate, check the
+     permission, validate the request, accept and consume the grant, perform the operation.
+     - A `400` or a `403 FORBIDDEN` never consumes the grant.
+     - A later failure, such as an unknown user (`404`) or a wrong `currentPassword`, does
+       consume it.
+   - **`admin_sessions_revoked`:** `userId` is the actor and `details.targetUserId` is the target.
+   - **`csrf_rejected`:** its outcome is `blocked`.
+   - **Exact counts:** one `authz_denied` event per denied request.
+   - **The stricter choices are confirmed:**
+     - `Origin` must match exactly;
      - `X-Nexora-Client` must be exactly `web`;
-     - a failed-policy bootstrap must not use up the one-time bootstrap;
-     - audit events must have no keys named `ip`, `body` or `headers`;
-     - `Max-Age` at login must be exactly 86400.
+     - a failed-policy bootstrap does not use up the one-time bootstrap;
+     - events have no `ip`, `body` or `headers` keys;
+     - `Max-Age` at login is 86400.
 
 ## Change log
 
@@ -120,3 +133,20 @@ Only the spec owner changes a scenario. Record every change here and in `docs/qa
   (QA-AUTH-LOCK-006). `24 * HOUR + 1 * MIN` became `24 * HOUR + MIN`, because ESLint's
   `no-implicit-coercion` rule rejects `1 *`. The value is identical and no expected result
   changed. Recorded for the owner's review.
+- 2026-12-10, **owner decision**, applied by Code0 as directed (area C,
+  `auth-tokens-rotation.md` and `tests/auth/tokens-rotation.test.js`):
+  - **ROT-003:** the late presentation moves to R + 10 s − 1 ms, and still expects `409`. The
+    window is `[R, R + 10 s)`.
+  - **ROT-004:** repeated replays inside the window now stay `409`, with no revocation, no reuse
+    event and no cookie change. Previously the second replay counted as reuse.
+  - **ROT-005:** the reuse presentation is at exactly R + 10 s.
+  - **ROT-008:** ten parallel refreshes now give one `200` and nine `409` responses. Exactly one
+    cookie is issued and one successor stored, nothing is revoked, and a late `409` is followed by
+    a successful rotation of the winner's token. Previously the session was revoked.
+- 2026-12-10, **owner decision**, applied by Code0 as directed (area E,
+  `auth-rbac-csrf-audit.md` and `tests/auth/rbac-csrf-audit.test.js`):
+  - **RBAC-006:** the step-up is single-use, and a spent grant gives `403 STEP_UP_REQUIRED`. A
+    `404` for an unknown user consumes the grant.
+  - **CSRF-005:** another user's planted cookie is replaced, not revoked. That user's session
+    stays valid and can still refresh from its own client.
+- 2026-12-10: **all 78 scenarios approved and frozen** by the owner, with the changes above.

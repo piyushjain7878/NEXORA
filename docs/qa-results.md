@@ -40,3 +40,35 @@ Entry format:
   Independent scenarios begin with Batch 1, designed by the QA owner from the reviewed contract.
   The import boundary was also verified: a deliberate `server/src` import added to a QA test made
   `npm run lint` fail with `no-restricted-imports`; the probe was then removed and lint passed.
+
+## Spec change record — 2026-12-10 — Phase 1: expected results approved and frozen
+
+This is **not a test run**, and no QA tests were executed for this entry. The Phase 1 auth tests
+have not run yet, because the implementation does not exist.
+
+- Scenarios: 78 across five area specs in `server/qa/specs/auth-*.md`, with 85 tests in
+  `server/qa/tests/auth/`.
+- Approved by: the project owner, 2026-12-10. All 78 scenarios are now **Approved and frozen**.
+- Spec changes, each directed by the owner and applied by Code0 exactly as directed:
+  - **QA-AUTH-ROT-003:** the late presentation is at R + 10 s − 1 ms, and `409` is still
+    expected. The window is `[R, R + 10 s)`.
+  - **QA-AUTH-ROT-004:**
+    - Before: the second replay inside the window was reuse, so the session was revoked.
+    - Now: repeated replays inside the window stay `409`, nothing is revoked, and there is no reuse
+      event.
+  - **QA-AUTH-ROT-005:** reuse is now asserted at exactly R + 10 s.
+  - **QA-AUTH-ROT-008:**
+    - Before: 10 parallel refreshes revoked the session.
+    - Now: exactly one `200` and nine `409` responses. One cookie and one successor are issued,
+      nothing is revoked, and the winner's token keeps working.
+  - **QA-AUTH-RBAC-006:**
+    - Before: admin revoke did not consume the step-up, so a repeat gave `200 { revokedCount: 0 }`.
+    - Now: the step-up is single-use. A repeat gives `403 STEP_UP_REQUIRED`, and a `404` for an
+      unknown user also consumes the grant.
+  - **QA-AUTH-CSRF-005:**
+    - Before: another user's planted cookie caused that user's session to be revoked.
+    - Now: that session is not revoked. The browser cookie is replaced, and the other session can
+      still refresh from its own client.
+- Rationale: [ADR 0006](adr/0006-refresh-concurrency-session-switching-step-up.md). The full list
+  of resolved questions is in `server/qa/specs/phase-1-auth.md`.
+- From now on, frozen expected results are not changed to suit the implementation.

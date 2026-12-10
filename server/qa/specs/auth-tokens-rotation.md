@@ -23,7 +23,7 @@
   2. `GET /auth/me` with the Bearer token at T, T+299 s and T+301 s.
 - **Expected result:** `accessTokenExpiresAt` = T+300 s exactly; `/auth/me` returns 200 at T and
   T+299 s; at T+301 s it returns `401 UNAUTHENTICATED`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-TOK-002 — Tampered, foreign-key and `alg: none` access tokens are rejected
 
@@ -36,7 +36,7 @@
   3. Set `alg` to `none`, `None`, `NONE` with an empty signature.
   4. `GET /auth/me` with each token (built with node:crypto + base64url, no JWT library).
 - **Expected result:** every forged token → `401 UNAUTHENTICATED`; the original token still → 200.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-TOK-003 — A role claimed in a forged token is ignored
 
@@ -51,7 +51,7 @@
 - **Expected result:** forged → `401 UNAUTHENTICATED` on both endpoints. Genuine → admin endpoint
   `403 FORBIDDEN`; `/auth/me` reports role `CUSTOMER` without `audit:read`; `users.role` stays
   `CUSTOMER`.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-TOK-004 — Refresh cookie attributes on login and refresh
 
@@ -64,7 +64,7 @@
 - **Expected result:** exactly one `nexora_rt` per response; `HttpOnly`; `SameSite=Strict`;
   `Path=/api/v1/auth`; `Max-Age=86400` (idle 24 h is earlier than the absolute 7 d, and never
   more than 24 h); value at least 43 characters (256 bits).
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-TOK-005 — Idle expiry: no refresh for over 24 h gives 401 and a cleared cookie
 
@@ -79,7 +79,7 @@
 - **Expected result:** `idleExpiresAt` = T+24 h. Step 2 → `401 SESSION_LOCKED`, cookie kept (not
   cleared, not changed). Step 3 → `401 UNAUTHENTICATED`, `nexora_rt` cleared (`Max-Age=0`,
   `Path=/api/v1/auth`), no access token.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-TOK-006 — Refresh extends idle, never absolute; session dies at 7 days
 
@@ -99,7 +99,7 @@
   `accessTokenExpiresAt` = `min(now+300 s, absolute)`, so step 2 = T+7 d. `idleExpiresAt` =
   absolute after step 2. Step 3: `/auth/me` → 401; refresh → `401 UNAUTHENTICATED` with the
   cookie cleared.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-TOK-007 — Missing, unknown or garbage refresh cookie gives 401
 
@@ -111,7 +111,7 @@
   character changed; the sha256 hex of the real token.
 - **Expected result:** each → `401 UNAUTHENTICATED`, `nexora_rt` cleared, no access token. The
   real session is unaffected: its cookie still refreshes with 200.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-ROT-001 — Every refresh returns a different cookie value
 
@@ -121,7 +121,7 @@
 - **Steps:** five refreshes, 1 min apart, each with the newest cookie.
 - **Expected result:** all five → 200; the login value plus the 5 refresh values are 6 distinct
   values.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-ROT-002 — Only sha256-hex hashes are stored, never the plaintext
 
@@ -133,39 +133,41 @@
 - **Expected result:** every `tokenHash` matches `^[0-9a-f]{64}$`; exactly one document has
   `tokenHash` = sha256(current cookie), and its `generation` = `auth_sessions.currentGeneration`;
   none of the three plaintext values appears anywhere in the three collections.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-ROT-003 — Replaying the previous token once within 10 s gives 409 REFRESH_CONFLICT
 
 - **Category:** concurrency
 - **Requirement:** auth.md §1 (10 s grace), §4.3 (409)
 - **Preconditions:** signed in (cookie v0); refreshed to v1 at time R
-- **Steps:** at R+10 s (window inclusive: "at most 10 s"), `POST /auth/refresh` with v0.
+- **Steps:** at R+10 s−1 ms (the window is [R, R+10 s); owner decision 2026-12-10),
+  `POST /auth/refresh` with v0.
 - **Expected result:** `409 REFRESH_CONFLICT`; no `accessToken`; no `nexora_rt` Set-Cookie. The
   session is not revoked; v1's access token → `/auth/me` 200; v1 still refreshes with 200; no
   `refresh_token_reuse` event.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
-### QA-AUTH-ROT-004 — A second replay inside the window is reuse
+### QA-AUTH-ROT-004 — Repeated replays inside the window stay 409 and revoke nothing
+
+- **Category:** concurrency
+- **Requirement:** auth.md §4.3 (any number of presentations of the just-replaced token within
+  the window get `409`; owner decision 2026-12-10)
+- **Preconditions:** v0 → v1 at R
+- **Steps:** at R+2 s, refresh with v0; at R+3 s, refresh with v0 again.
+- **Expected result:** both replays → `409 REFRESH_CONFLICT`, no `accessToken`, no `nexora_rt`
+  Set-Cookie (the cookie is neither replaced nor cleared). The session is not revoked; no
+  `refresh_token_reuse` event; v1's access token → `/auth/me` 200; v1 still refreshes with 200.
+- **Status:** Approved, frozen 2026-12-10
+
+### QA-AUTH-ROT-005 — Replaying the previous token at exactly 10 s is reuse
 
 - **Category:** security
-- **Requirement:** auth.md §4.3 (reuse: second presentation within window), §7
+- **Requirement:** auth.md §4.3 (reuse: at exactly 10 s after the rotation or later)
 - **Preconditions:** v0 → v1 at R
-- **Steps:** at R+2 s, refresh with v0 (→ 409); at R+3 s, refresh with v0 again.
-- **Expected result:** the second replay → `401 UNAUTHENTICATED`, cookie cleared;
-  `auth_sessions.revokedAt` set; exactly one `refresh_token_reuse` event for the session, severity
-  `high`; v1 → refresh 401 (cleared); v1's access token → `/auth/me` 401.
-- **Status:** Draft
-
-### QA-AUTH-ROT-005 — Replaying the previous token after the 10 s window is reuse
-
-- **Category:** security
-- **Requirement:** auth.md §4.3 (reuse: after the window)
-- **Preconditions:** v0 → v1 at R
-- **Steps:** at R+11 s, refresh with v0 (first presentation).
+- **Steps:** at exactly R+10 s, refresh with v0 (first presentation).
 - **Expected result:** same as ROT-004: 401 + cleared cookie, session revoked, one high-severity
   `refresh_token_reuse` event, v1 and its access token rejected.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-ROT-006 — Replaying a token two generations old is reuse
 
@@ -174,7 +176,7 @@
 - **Preconditions:** v0 → v1 → v2, back to back with no clock advance
 - **Steps:** immediately refresh with v0.
 - **Expected result:** same as ROT-004 (newest = v2), even though v1's rotation was 0 s ago.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-ROT-007 — Two concurrent refreshes: one 200, one 409, no reuse
 
@@ -185,23 +187,23 @@
 - **Expected result:** statuses {200, 409 REFRESH_CONFLICT}; the 409 sets no cookie. The session is
   not revoked; no `refresh_token_reuse` event; the winner's cookie refreshes with 200 and its access
   token → `/auth/me` 200.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
-### QA-AUTH-ROT-008 — Ten parallel refreshes: exactly one 200, at most one valid successor
+### QA-AUTH-ROT-008 — Ten parallel refreshes: one 200, nine 409, one successor, no revocation
 
 - **Category:** concurrency
-- **Requirement:** auth.md §4.3 (exactly one succeeds; at most one valid successor; second
-  presentation is reuse)
+- **Requirement:** auth.md §4.3 (exactly one succeeds; no second valid successor; any number of
+  parallel presentations within the window get `409` and never revoke; owner decision 2026-12-10)
 - **Preconditions:** signed in with v0
 - **Steps:**
   1. Send 10 refreshes with v0 in parallel.
-  2. Refresh with v0, then with the winner's cookie.
+  2. Without advancing the clock, refresh with v0, then with the winner's cookie.
 - **Expected result:** exactly one 200, and only one new non-cleared `nexora_rt` value across all
-  10 responses. The other 9 are `409 REFRESH_CONFLICT` (at most one) or `401 UNAUTHENTICATED`.
-  `refresh_tokens` holds at most one document newer than v0's generation. Because at least 8
-  requests re-presented a rotated token, this is reuse under §4.3: the session is revoked and a
-  high-severity `refresh_token_reuse` event is recorded. In step 2, v0 → 401 and the winner → 401.
-- **Status:** Draft
+  10 responses. The other 9 are all `409 REFRESH_CONFLICT`, each with no `accessToken` and no
+  `nexora_rt` Set-Cookie. `refresh_tokens` holds exactly one document newer than v0's generation.
+  The session is not revoked and no `refresh_token_reuse` event exists. In step 2, v0 → `409`
+  (no cookie) and the winner → `200`; the session is still not revoked.
+- **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-ROT-009 — token_rotated events are recorded and contain no token material
 
@@ -212,9 +214,11 @@
 - **Expected result:** exactly 2 `token_rotated` events with this `sessionId`, outcome `success`,
   `userId` = the user. The serialized `security_events` collection contains none of: the 3 refresh
   values, their sha256 hashes, the 3 access tokens or their signature segments.
-- **Status:** Draft
+- **Status:** Approved, frozen 2026-12-10
 
 ## Change log
 
 - 2026-12-10 — QA-AUTH-TOK-001…007, QA-AUTH-ROT-001…009 — created (Draft) by independent QA
   author, Area C
+- 2026-12-10 — QA-AUTH-ROT-003, ROT-004, ROT-005, ROT-008 — changed by owner decision (grace window `[R, R + 10 s)`, any number of in-window presentations give 409, no revocation); applied by Code0 as directed. See phase-1-auth.md and ADR 0006.
+- 2026-12-10 — all scenarios — approved and frozen by the owner

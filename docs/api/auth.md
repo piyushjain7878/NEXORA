@@ -33,7 +33,8 @@ contract. A change to them is a contract change and is recorded in this file.
 
 **Concurrent-refresh grace:**
 
-- **10 s**, once per rotation (section 4.3).
+- **10 s** after each rotation, for the just-replaced token only. Any number of presentations
+  inside the window get `409`; none revokes the session (section 4.3).
 
 **Step-up:**
 
@@ -84,8 +85,26 @@ key is accepted only once `delay(f)` has passed since the last failure. Earlier 
 
 **Other limits:**
 
-- **Registration:** 10 accepted registration requests per client IP per rolling hour.
-- **Coarse limiter:** 60 requests per minute per client IP across all `/auth/*` endpoints.
+- **Registration:** 10 registration requests per client IP per rolling hour. Requests count when
+  they pass validation, whether they create an account or hit an existing email. `400` responses
+  do not count.
+- **Coarse limiter:** 60 requests per client IP per fixed 60-second window, across all `/auth/*`
+  endpoints. Every request counts, including ones that are refused.
+
+**Boundaries and counting** (owner decisions, 2026-12-10):
+
+- **Expiry.** Anything with an expiry time is expired when `now >= expiresAt`: access tokens, idle
+  and absolute session expiry, step-up grants and throttle decay. So the access token works at
+  299 s and not at 300 s.
+- **Cooldowns.** A cooldown ends when `now >= lastFailureAt + delay(f)`.
+- **Lock.** A session locks once `now >= lastActivityAt + 15 min`.
+- **Refresh grace.** The grace window is `rotatedAt <= now < rotatedAt + 10 s`. At exactly 10 s,
+  or later, a presentation is reuse.
+- **`Retry-After`.** When several keys are cooling down, `Retry-After` is the longest remaining
+  wait.
+- **`429` responses.** A `429` never counts as a failure and never extends a wait.
+- **Concurrent attempts on one key** are admitted one at a time. Parallel requests can never
+  evaluate more passwords than the table allows.
 
 ## 2. Input rules
 
@@ -114,16 +133,23 @@ key is accepted only once `delay(f)` has passed since the last failure. Earlier 
   - it matches a list entry once leading and trailing digits and symbols are stripped and
     repeated characters collapsed;
   - it is a single repeated character;
-  - it contains a run of 8 or more sequential characters (for example `abcdefgh`, `12345678`);
+  - it contains a run of 8 or more ascending sequential characters (for example `abcdefgh`,
+    `12345678`). Descending sequences (`87654321`) and keyboard patterns (`qwertyui`) are blocked
+    when they appear in the offline list. This is an owner decision of 2026-12-10;
+    there is no separate rule for them;
   - it contains the email's local part (when that is 3 or more characters);
   - it contains `nexora`.
 - A policy failure gives `400 VALIDATION_ERROR` with `details[].path` set to `body.password`, or
   `body.newPassword` for a password change.
 
-**Password at login, step-up and unlock:**
+**Password at login, step-up, unlock, and `currentPassword` at password change:**
 
-- Any string of 1–1024 characters.
-- Policy rules are **not** applied, and a wrong or over-long password is simply a failed attempt.
+- Any string of 1–1024 characters, normalised with NFKC before it is verified. Canonically
+  equivalent forms, such as `ﬁ` and `fi`, therefore verify the same way.
+- **Over 1,024 characters:** `400 VALIDATION_ERROR`.
+- **129–1,024 characters:** policy rules are not applied, so a wrong password of this length is an
+  ordinary failed attempt (`401`). The 128-character limit applies only when a password is
+  **set**. Owner decision 2026-12-10.
 
 **Unknown fields:** rejected with `400 VALIDATION_ERROR`. That includes `role`, `status`,
 `permissions` and `isAdmin` at registration.
@@ -137,8 +163,10 @@ key is accepted only once `delay(f)` has passed since the last failure. Earlier 
   - Flags: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/v1/auth`.
   - `Max-Age` is the number of seconds until the earlier of the idle and absolute expiry.
   - It changes on every successful refresh and unlock.
-  - It is cleared (`Max-Age=0`) on logout, logout-all, reuse detection, and any refresh against a
-    revoked or expired session.
+  - It is cleared (`Max-Age=0`) on logout, logout-all, reuse detection, and any
+    `401 UNAUTHENTICATED` from a cookie endpoint (refresh or unlock against a missing, unknown,
+    revoked or expired session).
+  - It is **never** cleared or replaced by a `409 REFRESH_CONFLICT` or a `401 SESSION_LOCKED`.
 - **`nexora_dev`: the recognised-device marker.**
   - A signed value bound to one user ID.
   - Flags: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/v1/auth`, `Max-Age` 180 days.
@@ -216,7 +244,17 @@ Request: `{ "email", "password" }`.
 ```
 
 It sets `nexora_rt` and `nexora_dev`. Each login creates a **new** session with a new ID and a
-new refresh token. If the request carried a valid `nexora_rt`, that earlier session is revoked.
+new refresh token. The new `nexora_rt` replaces whatever refresh cookie the browser held, because
+it has the same name and path.
+
+**An incoming refresh cookie is never proof of identity.** Owner decision 2026-12-10. If the login
+request carries a `nexora_rt`:
+
+- **If it belongs to a live session of the same user** who just authenticated, that earlier
+  session is revoked. It is being replaced in this browser, and leaving it alive would orphan it.
+- **If it belongs to another user, it is ignored.** That user's session is **not** revoked. Only
+  the browser's cookie is replaced, so this browser can no longer refresh the other session.
+- **If it is unknown, invalid or expired, it is ignored.**
 
 **`401 INVALID_CREDENTIALS`:** message `"Email or password is incorrect."`. The body, status and
 headers are identical when:
@@ -249,15 +287,24 @@ moves to `min(now + 24 h, absolute expiry)`. The absolute expiry never changes.
 **`401 SESSION_LOCKED`:** the session is locked (section 4.6). The cookie is kept, and the client
 must unlock.
 
-**`409 REFRESH_CONFLICT`:** the presented token is the one rotated **most recently**, its rotation
-was **at most 10 s ago**, and this is the **first** time it has been presented since then. No
-tokens are returned and nothing is revoked. The client retries once with the current cookie.
+**`409 REFRESH_CONFLICT`:** returned when the presented token is the one replaced by the **most
+recent** rotation (the just-replaced token), and `now < rotatedAt + 10 s`.
+
+- This applies to **any number** of such presentations. Many browser tabs refreshing at once is
+  legitimate, and it never ends the session.
+- No token is returned.
+- The cookie is neither cleared nor replaced.
+- Nothing is revoked.
+- A `refresh_race` audit event is recorded.
+- The message tells the client to retry the refresh once. By then it holds the current cookie.
+
+This rule was revised by owner decision on 2026-12-10. Previously only the first presentation was
+tolerated.
 
 **Reuse.** These cases count as reuse:
 
-- presenting a rotated token again after the 10 s window;
-- presenting it a second time within the window;
-- presenting any older token.
+- presenting the just-replaced token at **exactly 10 s or later** after its rotation;
+- presenting any token **older** than the just-replaced one, at any time.
 
 On reuse:
 
@@ -267,9 +314,37 @@ On reuse:
 
 **Concurrency:**
 
-- Of any number of concurrent refreshes with the same current token, **exactly one** succeeds.
-- At most one valid successor token ever exists.
-- The others get `409` or `401` as above.
+- Of any number of concurrent refreshes with the same current token, **exactly one** rotates it
+  and gets `200`.
+- Every other refresh gets `409 REFRESH_CONFLICT`. It receives no token and no cookie, and nothing
+  is revoked.
+- Only one successor token is ever issued per rotation. Rotation is a compare-and-swap on the
+  session's `currentGeneration`.
+- None of these refreshes ends the session. Owner decision 2026-12-10.
+
+**Frontend coordination.** The web client sends at most one refresh at a time:
+
+- within a tab, refreshes are single-flight;
+- across tabs, a Web Lock serialises them;
+- on `409` the client waits briefly and retries **once**, using the cookie the winning refresh
+  set.
+
+The server must still be correct when this coordination fails, for example in old browsers or
+with several devices sharing a cookie jar.
+
+**Trade-off (accepted by the owner, 2026-12-10).** Inside the 10 s window, the just-replaced
+token can be presented any number of times and is answered `409`, never treated as reuse. A thief
+who replays a stolen token within 10 s of a legitimate rotation is therefore **not detected**,
+which makes replay detection less conclusive during the grace period. Mitigations:
+
+- a `409` grants nothing (no access token, no successor token);
+- the window covers only the immediately previous generation;
+- any replay at 10 s or later, or of an older generation, still revokes the whole family;
+- every `409` is recorded as `refresh_race`, so the events can be correlated.
+
+**Lost response.** If the winning `200` is lost in transit, the browser keeps the old cookie. A
+retry within 10 s gets `409`; a retry after that is treated as reuse and ends the session, so the
+user must sign in again. This is accepted as the safe failure.
 
 ### 4.4 `POST /auth/logout` (cookie, CSRF-guarded)
 
@@ -345,6 +420,7 @@ returns `204`.
 **`GET /auth/sessions`: `200`.**
 
 - Lists the caller's sessions that are not revoked and not expired, newest first.
+- `data` is an array of entries.
 - Each entry: `{ id, createdAt, lastActiveAt, absoluteExpiresAt, userAgent, current }`.
 - `userAgent` is truncated to 200 characters.
 - Token hashes and IPs are never returned.
@@ -365,15 +441,32 @@ returns `204`.
   consecutive failure** revokes the session and returns `401 UNAUTHENTICATED`.
 - **`429 RATE_LIMITED`:** the per-session cooldown.
 
-**Operations that require step-up** return `403 STEP_UP_REQUIRED` when there has been no
-successful step-up in the last 300 s. Phase 1 has two:
+**Operations that require step-up** return `403 STEP_UP_REQUIRED` when the session holds no
+unused grant that is still valid (`now < stepUpValidUntil`). Phase 1 has two:
 
 - password change;
 - admin session revocation.
 
-Later phases add high-value transfers, beneficiary changes and MFA settings. Some operations
-**consume** the step-up: after one use, the next operation needs a new step-up. In Phase 1,
-password change consumes it.
+Later phases add high-value transfers, beneficiary changes and MFA settings.
+
+**Every grant is single-use, for every protected operation.** Owner decision 2026-12-10. Each
+protected request is processed in this order:
+
+1. Authenticate the request.
+2. Check the permission. A failure returns `403 FORBIDDEN`.
+3. Validate the request. A failure returns `400 VALIDATION_ERROR`.
+4. Accept and consume the grant, atomically. With no usable grant, the response is
+   `403 STEP_UP_REQUIRED`.
+5. Perform the operation.
+
+How the grant is affected:
+
+- **Steps 1–3:** a failure leaves the grant unused.
+- **Step 4 onwards:** once the grant is accepted it is spent, even if the operation then fails. A
+  wrong `currentPassword` or an unknown target user still uses it up. A spent grant can never be
+  replayed.
+- **Concurrency:** of two concurrent protected requests sharing one grant, at most one is
+  accepted.
 
 ### 4.10 `POST /auth/password` (bearer, step-up required)
 
@@ -387,9 +480,12 @@ Request: `{ "currentPassword", "newPassword" }`.
 
 **Other responses:**
 
-- `400 VALIDATION_ERROR`: `newPassword` fails the policy, or equals the current password.
+- `400 VALIDATION_ERROR`:
+  - `newPassword` fails the policy;
+  - or `newPassword` equals `currentPassword`. This is a schema check that compares the two
+    submitted strings after NFKC normalisation. It runs before the grant is consumed.
 - `401 INVALID_CREDENTIALS`: `currentPassword` is wrong. This counts toward the per-session
-  failure counter.
+  failure counter and consumes the grant.
 - `403 STEP_UP_REQUIRED`.
 
 ### 4.11 Admin (bearer)
@@ -397,15 +493,24 @@ Request: `{ "currentPassword", "newPassword" }`.
 **`GET /admin/security-events?type=&userId=&page=&pageSize=`**
 
 - Requires the permission `audit:read`.
-- **`200`:** a paginated list, newest first. Items are
-  `{ id, type, outcome, severity, userId, sessionId, requestId, at, details }`.
+- **`200`:** a paginated list, newest first.
+  - `data` is an array of `{ id, type, outcome, severity, userId, sessionId, requestId, at, details }`.
+  - `meta` is `{ page, pageSize, totalItems, totalPages }`.
+  - `page` defaults to 1 and `pageSize` defaults to 20, with a maximum of 100. Values out of range
+    return `400`.
 - `details` never contains passwords, tokens, cookies, token hashes or full IP addresses.
 
 **`POST /admin/users/:userId/sessions/revoke`**
 
-- Requires the permission `session:revoke:any` **and** a step-up within the last 300 s.
-- **`200`:** `{ revokedCount }`.
-- **`404`:** the user is unknown.
+- Requires the permission `session:revoke:any` **and** an unused step-up grant. The grant is
+  single-use, as in section 4.9.
+- **`200`:** `{ revokedCount }`. `revokedCount` is `0` when the user has no live sessions.
+- **`400`:** a malformed `userId`. This does not consume the grant.
+- **`404`:** the user is unknown. This consumes the grant.
+- **Audit event.** It records an `admin_sessions_revoked` event:
+  - its `userId` is the acting admin;
+  - `details.targetUserId` is the user whose sessions were revoked;
+  - `details.revokedCount` is the number of sessions revoked.
 
 **Responses for callers without access:**
 
@@ -482,6 +587,12 @@ Events are stored in `security_events` and never updated or deleted by the appli
   `password_change_failure`.
 - **Authorization and CSRF:** `authz_denied`, `csrf_rejected`.
 - **Bootstrap:** `admin_bootstrap`.
+
+**Field conventions:**
+
+- `session_revoked.sessionId` is the session that was revoked.
+- `csrf_rejected` has outcome `blocked` and severity `warning`.
+- `refresh_race` has outcome `blocked` and severity `info`.
 
 **Never stored in any event:** passwords, access or refresh tokens, cookie values, token hashes,
 or raw IP addresses (they are stored as keyed hashes).
