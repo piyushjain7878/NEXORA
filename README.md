@@ -1,0 +1,68 @@
+# NEXORA
+
+**Digital banking and financial transaction management — an educational simulation.**
+
+> **Disclaimer.** NEXORA is a software-engineering assessment project. It simulates banking
+> workflows for learning and demonstration only. It does not process real money, connect to any
+> payment network, or hold any banking licence or certification. Do not enter real personal or
+> financial data.
+
+## Status
+
+Under active development in reviewed batches. See [`docs/roadmap.md`](docs/roadmap.md) for the
+batch plan and what is complete. Only what is listed as complete there should be assumed to work.
+
+- **Batch 0 — Foundation** (workspace, config, database layer, test harnesses, docs): in progress.
+
+## Technology
+
+- **Runtime:** Node.js 22, ES Modules throughout
+- **API:** Express 5, Mongoose, Zod
+- **Database:** MongoDB Atlas — a replica set, required for multi-document transactions
+- **Client:** React, Vite, React Router, Tailwind CSS
+- **Testing:** Jest, Supertest, in-memory MongoDB replica set
+- **Money:** INR only, stored as integer paise — never floating point
+
+## Repository layout
+
+```
+NEXORA/
+├── server/   Express API (modular monolith: one folder per feature module)
+├── client/   React app: customer banking portal (/app) and operations console (/admin)
+└── docs/     Architecture, ADRs, API contracts, security, testing, limitations, roadmap
+```
+
+## Prerequisites
+
+- Node.js 22 (`nvm use` reads `.nvmrc`)
+- A MongoDB Atlas cluster (any tier, including the free M0, is a replica set and supports
+  transactions), with this machine's IP in **Network Access**
+
+No local MongoDB installation is required. The automated tests start a temporary in-memory
+replica set; on first run this downloads a test-only `mongod` binary into the project's
+`node_modules/.cache`.
+
+## Getting started
+
+```bash
+npm install
+cp server/.env.example server/.env   # then fill in your own values — never commit this file
+npm run db:check                     # read-only: confirms connection and transaction support
+npm run dev                          # API + client together
+```
+
+## Scripts (run from the repository root)
+
+- `npm run dev` — start API and client together (`dev:server` / `dev:client` for one)
+- `npm run lint` — ESLint across the monorepo
+- `npm run format:check` — Prettier check (`npm run format` to fix)
+- `npm test` — developer test suite (in-memory database, never touches Atlas)
+- `npm run test:qa` — independent QA suite (black-box, in-memory database)
+- `npm run build` — production build of the client
+- `npm run db:check` — read-only Atlas preflight: connection, replica set, transaction support
+- `npm run db:check:write` — writes: proves commit and rollback in a temporary, self-deleting
+  collection
+
+## Documentation
+
+Documentation lives in [`docs/`](docs/) and is filled in as each batch lands.
