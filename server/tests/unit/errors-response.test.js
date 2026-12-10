@@ -1,0 +1,90 @@
+import { AppError, ERROR_CODES, isAppError } from '../../src/lib/errors.js';
+import { created, errorBody, ok } from '../../src/lib/response.js';
+
+function fakeResponse() {
+  return {
+    statusCode: undefined,
+    body: undefined,
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(payload) {
+      this.body = payload;
+      return this;
+    },
+  };
+}
+
+describe('AppError', () => {
+  it('carries a code, the matching HTTP status and optional details', () => {
+    const err = AppError.validation('Bad input', [{ path: 'amount', message: 'required' }]);
+    expect(err).toBeInstanceOf(Error);
+    expect(isAppError(err)).toBe(true);
+    expect(err.code).toBe('VALIDATION_ERROR');
+    expect(err.status).toBe(400);
+    expect(err.details).toEqual([{ path: 'amount', message: 'required' }]);
+  });
+
+  it.each([
+    ['notFound', 'NOT_FOUND', 404],
+    ['conflict', 'CONFLICT', 409],
+    ['forbidden', 'FORBIDDEN', 403],
+    ['unauthenticated', 'UNAUTHENTICATED', 401],
+    ['unprocessable', 'UNPROCESSABLE', 422],
+    ['serviceUnavailable', 'SERVICE_UNAVAILABLE', 503],
+  ])('AppError.%s() maps to %s / %i', (factory, code, status) => {
+    const err = AppError[factory]();
+    expect(err.code).toBe(code);
+    expect(err.status).toBe(status);
+    expect(err.message.length).toBeGreaterThan(0);
+  });
+
+  it('refuses unknown error codes', () => {
+    expect(() => new AppError('TEAPOT', 'no')).toThrow(TypeError);
+  });
+
+  it('keeps the original cause for logging', () => {
+    const cause = new Error('low-level');
+    expect(new AppError('CONFLICT', 'dup', { cause }).cause).toBe(cause);
+  });
+
+  it('maps every code to an HTTP error status', () => {
+    for (const status of Object.values(ERROR_CODES)) {
+      expect(status).toBeGreaterThanOrEqual(400);
+      expect(status).toBeLessThan(600);
+    }
+  });
+});
+
+describe('response envelope', () => {
+  it('ok() sends success + data, and meta only when given', () => {
+    const res = fakeResponse();
+    ok(res, { id: 1 });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual({ success: true, data: { id: 1 } });
+
+    const res2 = fakeResponse();
+    ok(res2, [], { meta: { page: 1 } });
+    expect(res2.body).toEqual({ success: true, data: [], meta: { page: 1 } });
+  });
+
+  it('created() uses 201', () => {
+    const res = fakeResponse();
+    created(res, { id: 2 });
+    expect(res.statusCode).toBe(201);
+    expect(res.body.success).toBe(true);
+  });
+
+  it('errorBody() builds the error envelope, details only when given', () => {
+    expect(errorBody({ code: 'NOT_FOUND', message: 'gone', requestId: 'r1' })).toEqual({
+      success: false,
+      error: { code: 'NOT_FOUND', message: 'gone' },
+      requestId: 'r1',
+    });
+    expect(
+      errorBody({ code: 'VALIDATION_ERROR', message: 'bad', details: [1], requestId: 'r2' }).error
+        .details,
+    ).toEqual([1]);
+  });
+});
