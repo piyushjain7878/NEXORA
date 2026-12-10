@@ -23,6 +23,11 @@ function probeRoutes(router) {
     validate({ params: z.strictObject({ id: z.string().regex(/^[a-f0-9]{24}$/) }) }),
     (req, res) => ok(res, req.validated.params),
   );
+  router.get('/__test/rate-limited', () => {
+    throw AppError.rateLimited(4.5);
+  });
+  router.get('/__test/ip', (req, res) => ok(res, { ip: req.ip }));
+  router.get('/__test/now', (req, res) => ok(res, { now: req.app.locals.clock.now() }));
   router.get('/__test/app-error', () => {
     throw AppError.conflict('Already exists', { field: 'email' });
   });
@@ -295,5 +300,67 @@ describe('CORS', () => {
       .set('Access-Control-Request-Headers', 'content-type,idempotency-key');
     expect(res.status).toBe(204);
     expect(res.headers['access-control-allow-headers']).toContain('Idempotency-Key');
+  });
+
+  it('allows the X-Nexora-Client header in preflight', async () => {
+    const res = await request(app)
+      .options('/api/v1/__test/echo')
+      .set('Origin', TEST_ORIGIN)
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'content-type,x-nexora-client');
+    expect(res.status).toBe(204);
+    expect(res.headers['access-control-allow-headers']).toContain('X-Nexora-Client');
+  });
+});
+
+describe('rate-limit errors', () => {
+  it('sends 429 RATE_LIMITED with a Retry-After header in whole seconds', async () => {
+    const res = await request(app).get('/api/v1/__test/rate-limited');
+    expect(res.status).toBe(429);
+    expect(res.headers['retry-after']).toBe('5');
+    expect(res.body.error.code).toBe('RATE_LIMITED');
+  });
+
+  it('sends no Retry-After on other errors', async () => {
+    const res = await request(app).get('/api/v1/__test/app-error');
+    expect(res.headers['retry-after']).toBeUndefined();
+  });
+});
+
+describe('client IP and proxies', () => {
+  it('ignores X-Forwarded-For by default (TRUST_PROXY=0)', async () => {
+    const res = await request(app).get('/api/v1/__test/ip').set('X-Forwarded-For', '203.0.113.9');
+    expect(res.body.data.ip).not.toBe('203.0.113.9');
+  });
+
+  it('takes the client IP from one trusted proxy hop when TRUST_PROXY=1', async () => {
+    const { app: proxied } = buildTestApp({
+      extendRoutes: probeRoutes,
+      configOverrides: { TRUST_PROXY: '1' },
+    });
+    const res = await request(proxied)
+      .get('/api/v1/__test/ip')
+      .set('X-Forwarded-For', '198.51.100.1, 203.0.113.9');
+    expect(res.body.data.ip).toBe('203.0.113.9');
+  });
+});
+
+describe('clock injection', () => {
+  it('uses the system clock by default', async () => {
+    const before = Date.now();
+    const res = await request(app).get('/api/v1/__test/now');
+    expect(res.body.data.now).toBeGreaterThanOrEqual(before);
+    expect(res.body.data.now).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('uses an injected clock', async () => {
+    const fixed = Date.parse('2030-01-01T00:00:00.000Z');
+    const { app: timed } = buildTestApp({ extendRoutes: probeRoutes, clock: { now: () => fixed } });
+    const res = await request(timed).get('/api/v1/__test/now');
+    expect(res.body.data.now).toBe(fixed);
+  });
+
+  it('refuses an object that is not a clock', () => {
+    expect(() => buildTestApp({ clock: { now: 5 } })).toThrow(TypeError);
   });
 });

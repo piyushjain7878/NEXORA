@@ -5,6 +5,7 @@ import { ConfigError, loadDotenvFile, loadEnv } from './config/env.js';
 import { connectDatabase, disconnectDatabase, isDatabaseReady } from './db/connection.js';
 import { createLogger } from './lib/logger.js';
 import { describeErrorSafely } from './lib/redact.js';
+import { ensureAuthIndexes } from './modules/auth/models/index.js';
 
 const SHUTDOWN_GRACE_MS = 10_000;
 
@@ -35,6 +36,10 @@ async function main() {
   // Refuses to start without a transaction-capable deployment (see db/connection.js).
   const deployment = await connectDatabase(config.mongo);
   logger.info({ deployment: deployment.kind }, 'Connected to MongoDB');
+
+  // Unique emails, unique token hashes and one-time bootstrap rely on these indexes, so they must
+  // exist before the first request is served.
+  await ensureAuthIndexes();
 
   const app = createApp({ config, logger, readinessChecks: { database: isDatabaseReady } });
   const server = createServer(app);

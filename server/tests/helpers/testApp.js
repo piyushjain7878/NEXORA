@@ -1,4 +1,5 @@
 // Builds an in-process app for developer API tests, with a logger whose output can be inspected.
+import { randomBytes } from 'node:crypto';
 import { createApp } from '../../src/app.js';
 import { loadEnv } from '../../src/config/env.js';
 import { createLogger } from '../../src/lib/logger.js';
@@ -12,9 +13,14 @@ export function testConfig(overrides = {}) {
     MONGODB_DB_NAME: 'nexora_test',
     CLIENT_ORIGIN: TEST_ORIGIN,
     LOG_LEVEL: 'info',
+    AUTH_SECRET: TEST_AUTH_SECRET,
+    COOKIE_SECURE: 'false',
     ...overrides,
   });
 }
+
+/** A random per-run secret, so no test depends on a fixed key. */
+export const TEST_AUTH_SECRET = randomBytes(48).toString('base64url');
 
 /** A logger that records each JSON log line in `lines` instead of writing to stdout. */
 export function captureLogger() {
@@ -23,11 +29,18 @@ export function captureLogger() {
   return { logger: createLogger({ level: 'info', destination }), lines };
 }
 
-export function buildTestApp({ readinessChecks, checkTimeoutMs, extendRoutes } = {}) {
+export function buildTestApp({
+  readinessChecks,
+  checkTimeoutMs,
+  extendRoutes,
+  configOverrides,
+  clock,
+} = {}) {
   const { logger, lines } = captureLogger();
   const app = createApp({
-    config: testConfig(),
+    config: testConfig(configOverrides),
     logger,
+    clock,
     readinessChecks,
     checkTimeoutMs,
     extendRoutes,

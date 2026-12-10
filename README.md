@@ -47,6 +47,8 @@ replica set; on first run this downloads a test-only `mongod` binary into the pr
 ```bash
 npm install
 cp server/.env.example server/.env   # then fill in your own values — never commit this file
+# AUTH_SECRET is required. Generate one and paste it into server/.env:
+node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
 npm run db:check                     # read-only: confirms connection and transaction support
 npm run dev                          # API + client together
 ```

@@ -33,6 +33,10 @@ describe('AppError', () => {
     ['unauthenticated', 'UNAUTHENTICATED', 401],
     ['unprocessable', 'UNPROCESSABLE', 422],
     ['serviceUnavailable', 'SERVICE_UNAVAILABLE', 503],
+    ['invalidCredentials', 'INVALID_CREDENTIALS', 401],
+    ['sessionLocked', 'SESSION_LOCKED', 401],
+    ['stepUpRequired', 'STEP_UP_REQUIRED', 403],
+    ['refreshConflict', 'REFRESH_CONFLICT', 409],
   ])('AppError.%s() maps to %s / %i', (factory, code, status) => {
     const err = AppError[factory]();
     expect(err.code).toBe(code);
@@ -47,6 +51,26 @@ describe('AppError', () => {
   it('keeps the original cause for logging', () => {
     const cause = new Error('low-level');
     expect(new AppError('CONFLICT', 'dup', { cause }).cause).toBe(cause);
+  });
+
+  it('rateLimited() carries a whole-second Retry-After, rounded up, at least 1', () => {
+    const err = AppError.rateLimited(14.2);
+    expect(err.code).toBe('RATE_LIMITED');
+    expect(err.status).toBe(429);
+    expect(err.retryAfterSeconds).toBe(15);
+    expect(AppError.rateLimited(0).retryAfterSeconds).toBe(1);
+    expect(AppError.rateLimited(60).retryAfterSeconds).toBe(60);
+  });
+
+  it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])(
+    'refuses an invalid retryAfterSeconds (%p)',
+    (value) => {
+      expect(() => AppError.rateLimited(value)).toThrow(TypeError);
+    },
+  );
+
+  it('has no Retry-After unless one is given', () => {
+    expect(AppError.unauthenticated().retryAfterSeconds).toBeUndefined();
   });
 
   it('maps every code to an HTTP error status', () => {

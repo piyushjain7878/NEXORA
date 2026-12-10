@@ -44,8 +44,18 @@ updated whenever a batch lands.
 
 - **Development depends on Atlas being reachable**, including this machine's IP being in Atlas
   Network Access.
-- **`trust proxy` is off.** If the API is ever deployed behind a reverse proxy, this must be
-  configured deliberately, or client IPs (and therefore IP rate limits) will be wrong.
+- **`trust proxy` is off by default (`TRUST_PROXY=0`).** If the API is ever deployed behind a
+  reverse proxy, set `TRUST_PROXY` to the exact number of proxy hops. Otherwise client IPs, and
+  therefore the IP rate limits, will be wrong. Setting it too high lets clients spoof their IP
+  with `X-Forwarded-For`.
+- **No automatic cleanup of expired auth records.** There are no TTL indexes, because expiry
+  follows the application clock (see `database.md`). Expired sessions, refresh-token records and
+  throttle documents therefore stay in the database until a cleanup job is added.
+- **The audit log is append-only at the application layer only.** The Mongoose model refuses
+  updates and deletes. A database user with write access could still change `security_events`;
+  a restricted database role would be needed to prevent that.
+- **`AUTH_SECRET` is required by every entry point** that loads the configuration, including
+  `npm run db:check`. Rotating it invalidates every session and device cookie.
 - **Hot system account (from Batch 2).** Every deposit and withdrawal will touch the same system
   cash account, so those transactions conflict and are retried one after another. Acceptable at
   simulation scale; a high-volume design would shard or batch that account.

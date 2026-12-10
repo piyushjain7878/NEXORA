@@ -1,8 +1,8 @@
 # Database design
 
-## Current state (end of Batch 0)
+## Foundation (Batch 0)
 
-No application collections exist yet. Batch 0 provides the database foundation:
+Batch 0 provides the database foundation:
 
 - **Deployment:** MongoDB Atlas (replica set) for development; a single-member in-memory replica
   set for tests. The server refuses to start on a deployment without transaction support. See
@@ -29,15 +29,50 @@ No application collections exist yet. Batch 0 provides the database foundation:
 - Posted financial records are never updated or deleted. Corrections are new records.
 - Timestamps (`createdAt`, `updatedAt`) are stored in UTC.
 
+## Auth collections (Phase 1)
+
+Defined in `server/src/modules/auth/models/`. The server creates every collection and index at
+startup (`ensureAuthIndexes()`), before it serves a request. Every schema uses `strict: 'throw'`,
+so a write containing an unknown field fails rather than being silently dropped. Timestamps come
+from the injected clock (`lib/clock.js`), not from the database.
+
+- **users:** `email`, `emailNormalized`, `fullName`, `role` (CUSTOMER, ADMIN or the reserved
+  AUDITOR), `status`.
+  - Unique index on `emailNormalized` (one account per email).
+  - Index on `role` (admin counts).
+- **user_credentials:** `userId`, `passwordHash` (Argon2id PHC string, `select: false`),
+  `passwordChangedAt`.
+  - Unique index on `userId`.
+  - Kept apart from `users`, so no user query can load a hash by accident.
+- **auth_sessions:** `_id` is a random UUID. It also holds the expiry times, the lock, the
+  revocation, the generation counter (`currentGeneration`), the single-use step-up grant
+  (`stepUpValidUntil`) and the per-session failure counter for step-up and unlock.
+  - Index on `(userId, createdAt desc)`, which serves session listing and revoke-all.
+- **refresh_tokens:** `tokenHash` (SHA-256 hex, never the token), `sessionId`, `generation`,
+  `issuedAt`, `rotatedAt`.
+  - Unique index on `tokenHash`.
+  - Unique index on `(sessionId, generation)`. The database itself therefore refuses a second
+    successor token.
+- **auth_throttles:** `_id` is `<scope>:<HMAC-SHA256>` of the email, the device or the IP, so no
+  email or IP is stored in clear. Each document holds the failure count, the last failure, the
+  registration hits and a short lease that serialises concurrent attempts.
+- **security_events:** the append-only audit log.
+  - Indexes on `at`, `(type, at)`, `(userId, at)` and `(sessionId, at)`. They serve the admin
+    filters and per-session evidence.
+  - Every Mongoose update and delete path on the model throws.
+- **system_bootstrap:** at most one document, `_id: "admin"`. The unique `_id` makes a second admin
+  bootstrap fail, even when two runs race.
+
+**No TTL indexes.** Expiry rules read the injected clock, and a TTL monitor that deletes on real
+time could remove documents that the application still treats as live. The trade-off is that
+expired sessions, tokens and throttle records are kept until a cleanup job exists (see
+[`limitations.md`](limitations.md)).
+
 ## Planned collections
 
 This is the intended shape, to be specified in each batch's plan and contract. It is a plan, not a
 description of existing code.
 
-- **users** (Batch 1): identity, Argon2id password hash, role, status, lockout counters, MFA
-  settings. Unique index on normalised email.
-- **sessions** (Batch 1): one per refresh-token family; stores only a hash of the current refresh
-  token, rotation counter, expiry, revocation reason. Indexes on user and expiry (TTL).
 - **accounts** (Batch 2): owner, account number, type, status, `currency`, cached `balancePaise`,
   version. Unique account number; index on owner. The cached balance is updated only inside the
   same transaction as the ledger entries that justify it.
@@ -49,8 +84,9 @@ description of existing code.
 - **idempotency_keys** (Batch 3): user, key, request fingerprint, status, stored response, expiry.
   Unique index on `(userId, key)`; TTL index on expiry.
 - **beneficiaries** (Batch 3): owner and payee account reference; unique per owner and payee.
-- **audit_logs** (Batch 1 onward): append-only security and administrative events with actor,
-  action, target, request ID and timestamp.
+- **audit_logs** (Batch 2 onward): append-only administrative and financial events with actor,
+  action, target, request ID and timestamp. Security events already have their own
+  `security_events` collection (Phase 1).
 - **notifications** (Batch 6): per-user in-app notifications with read state.
 
 System accounts (for example the cash/settlement account that balances deposits and withdrawals)

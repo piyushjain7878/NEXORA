@@ -39,20 +39,59 @@ const originList = z
     return Object.freeze(origins);
   });
 
-export const envSchema = z.object({
-  NODE_ENV: z.enum(NODE_ENVS).default('development'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  MONGODB_URI: z
-    .string()
-    .trim()
-    .regex(/^mongodb(\+srv)?:\/\/\S+$/, 'must be a mongodb:// or mongodb+srv:// connection string'),
-  MONGODB_DB_NAME: z
-    .string()
-    .trim()
-    .regex(/^[A-Za-z0-9_-]{1,63}$/, 'must be 1-63 characters: letters, digits, _ or -'),
-  CLIENT_ORIGIN: originList,
-  LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
-});
+/** Minimum entropy of AUTH_SECRET, in bytes after base64url decoding. */
+export const AUTH_SECRET_MIN_BYTES = 32;
+
+// Master secret for every auth key (JWT signing, device cookie, throttle-key HMAC, IP hashing).
+// Each key is derived from it with HKDF, so one value in .env covers them all.
+const authSecret = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9_-]+$/, 'must be base64url (letters, digits, - and _ only, no padding)')
+  .refine(
+    (value) => Buffer.from(value, 'base64url').length >= AUTH_SECRET_MIN_BYTES,
+    `must decode to at least ${AUTH_SECRET_MIN_BYTES} random bytes`,
+  );
+
+// Strict boolean: only the literal strings "true" and "false" are accepted.
+const booleanString = z.enum(['true', 'false']).transform((value) => value === 'true');
+
+export const envSchema = z
+  .object({
+    NODE_ENV: z.enum(NODE_ENVS).default('development'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    MONGODB_URI: z
+      .string()
+      .trim()
+      .regex(
+        /^mongodb(\+srv)?:\/\/\S+$/,
+        'must be a mongodb:// or mongodb+srv:// connection string',
+      ),
+    MONGODB_DB_NAME: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9_-]{1,63}$/, 'must be 1-63 characters: letters, digits, _ or -'),
+    CLIENT_ORIGIN: originList,
+    LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+    AUTH_SECRET: authSecret,
+    // Secure attribute on auth cookies. May be switched off only outside production, because
+    // plain-HTTP test clients do not send Secure cookies back.
+    COOKIE_SECURE: booleanString.default(true),
+    // Number of reverse-proxy hops whose X-Forwarded-For is trusted for the client IP.
+    // 0 (the default) ignores the header and uses the socket address.
+    TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(0),
+    // Coarse per-IP limit across all /auth/* endpoints, per fixed 60-second window.
+    AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(60),
+  })
+  .superRefine((env, ctx) => {
+    if (!env.COOKIE_SECURE && env.NODE_ENV === 'production') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['COOKIE_SECURE'],
+        message: 'may be false only when NODE_ENV is development or test',
+      });
+    }
+  });
 
 export class ConfigError extends Error {
   constructor(problems) {
@@ -93,6 +132,13 @@ export function loadEnv(source = process.env) {
     mongo: Object.freeze({ uri: env.MONGODB_URI, dbName: env.MONGODB_DB_NAME }),
     clientOrigins: env.CLIENT_ORIGIN,
     logLevel: env.LOG_LEVEL,
+    trustProxy: env.TRUST_PROXY,
+    auth: Object.freeze({
+      // Kept as the encoded string: a Buffer cannot be frozen. Never log the config object.
+      secret: env.AUTH_SECRET,
+      cookieSecure: env.COOKIE_SECURE,
+      rateLimitPerMinute: env.AUTH_RATE_LIMIT_PER_MINUTE,
+    }),
   });
 }
 
