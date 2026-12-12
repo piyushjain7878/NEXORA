@@ -164,3 +164,25 @@ Fields:
   `AUTH_SECRET`). No frontend yet.
 - **Independently verified:** _pending — to be completed by the project owner._
 - **Outcome:** one local commit on `feature/phase-1-auth`, not pushed.
+
+## Activity 6 — Sprint C: web portals and end-to-end integration
+
+- **Date:** 2026-12-13
+- **Recorded first:** the Sprint B commit of Activity 5 is `24c0122`, local only.
+- **Asked:** a professional customer portal and operations console wired to the real API, with
+  in-memory tokens, refresh handling, lock screen, step-up, idempotent transfers and verified
+  journeys.
+- **Claude Code contributed:**
+  - Client foundation: session manager (`lib/session.js`), money parsing and formatting in integer
+    paise with BigInt (`lib/money.js`), API helper additions, UI kit, app shell, role guards, lock
+    screen, data hooks; 17 client unit tests.
+  - Customer portal: dashboard, accounts and statements, payees, transfers, history, security
+    settings. Operations console: overview, customers, transaction monitor, reconciliation,
+    security events, with a step-up dialog for protected actions.
+  - `npm run demo` (in-memory demo API) and `npm run verify:journeys` (49 end-to-end checks).
+- **Defect caught by a client test:** after unlocking, loading the profile was refused as
+  "locked" because the state had not yet changed; fixed in the session manager.
+- **Not done:** no browser click-through (no browser tools were available in this session); no
+  component tests. Missing endpoints are listed in `limitations.md`, not invented.
+- **Independently verified:** _pending — to be completed by the project owner._
+- **Outcome:** local commits on `feature/phase-1-auth`, not pushed.

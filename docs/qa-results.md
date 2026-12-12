@@ -161,3 +161,15 @@ operation buffering timed out after 10000ms` in `afterAll`, `qa.stop()` → `dro
 - Failures: no test fails. `qa/tests/auth/brute-force.test.js` is still reported as a failed suite
   only because of the harness teardown defect described in Run 3. It stays with the QA owner.
 - Spec changes: none. No QA test, spec or support file changed.
+
+## Run 6 — 2026-12-13 — Sprint C (web portals)
+
+- Commit: Sprint C changes on top of `24c0122` (`feature/phase-1-auth`). The commits are recorded
+  in `docs/claude-code-activity-log.md`.
+- Command: `npm run test:qa`
+- Suites / tests: 5 suites passed, 1 failed; **120 passed, 0 failed, 120 total** (unchanged).
+- Failures: no test fails. `qa/tests/auth/brute-force.test.js` is still reported as a failed suite
+  only because of the harness teardown defect described in Run 3. It stays with the QA owner.
+- Spec changes: none. No QA test, spec or support file changed.
+- Not QA: the end-to-end journey check (`npm run verify:journeys`, 49/49) is a developer check
+  written by the same agent that wrote the client, so it is not independent evidence.

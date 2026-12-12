@@ -17,8 +17,9 @@ batch plan and what is complete. Only what is listed as complete there should be
 - **Batch 1 — Identity and sessions** (Phase 1 authentication): in progress on the
   `feature/phase-1-auth` branch. The contract, the frozen independent QA scenarios, the auth data
   models, key derivation, password policy, Argon2id hasher, audit service, permission matrix and
-  the one-time admin bootstrap (`npm run seed:admin`) exist. **No authentication endpoint exists
-  yet**, so the independent auth QA tests fail until they are built.
+  the one-time admin bootstrap (`npm run seed:admin`) exist. The authentication API (Sprint A),
+  the financial core (Sprint B) and the customer and operations web portals (Sprint C) are built;
+  see the roadmap for what each covers and how it was verified.
 
 ## Technology
 
@@ -67,7 +68,15 @@ npm run dev                          # API + client together
 - `npm run format:check` — Prettier check (`npm run format` to fix)
 - `npm test` — developer test suite (in-memory database, never touches Atlas)
 - `npm run test:qa` — independent QA suite (black-box, in-memory database)
+- `npm run test:client` — client unit tests only (money handling, session manager)
 - `npm run build` — production build of the client
+- `npm run demo` — local demo API on an **ephemeral in-memory database** (never reads
+  `server/.env`, never touches Atlas). It creates an administrator and prints its email and
+  password once; set `DEMO_ADMIN_PASSWORD` to choose it. Run `npm run dev:client` beside it and open
+  http://localhost:5173.
+- `npm run verify:journeys` — with the demo and the client dev server running, runs the customer
+  and admin journeys and edge cases through the web client's own API, session and money modules
+  (needs `DEMO_ADMIN_PASSWORD`). Never point it at a real deployment.
 - `npm run db:check` — read-only Atlas preflight: connection, replica set, transaction support
 - `npm run db:check:write` — writes: proves commit and rollback in a temporary, self-deleting
   collection

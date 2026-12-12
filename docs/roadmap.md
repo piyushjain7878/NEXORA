@@ -76,8 +76,14 @@ Batch 1 is delivered in small reviewed steps, each its own commit.
   reconciliation, idempotent internal transfers with atomic no-overdraft debits, statements,
   beneficiaries, and admin customers, transaction monitor, freeze, deposit and reversal
   ([`api/banking.md`](api/banking.md)).
+- **Done, Sprint C — web portals:** sign-in, registration, lock screen and session handling
+  (in-memory access token, cookie refresh, single-flight with Web Locks, one 409 retry,
+  cross-tab sync, 15-minute inactivity lock); customer dashboard, accounts and statements,
+  payees, transfers with per-attempt idempotency keys, history and security settings; operations
+  overview, customers with freeze and deposit, transaction monitor with reversal, reconciliation
+  and the security-event log, with step-up for protected actions. Verified by
+  `npm run verify:journeys` (49 checks); not yet checked in a browser.
 - **Next:**
-  - Sprint C: frontend customer and admin pages, including authentication.
   - Sprint D: risk rules and flags, in-app notifications, operations metrics.
 
 ## Cut-lines

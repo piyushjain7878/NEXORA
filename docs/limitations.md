@@ -13,11 +13,27 @@ updated whenever a batch lands.
   Running several API instances would need shared state for rate limiting (for example Redis),
   which is not introduced until it is needed.
 
-## Current state (Batch 1 in progress, updated 2026-12-12)
+## Current state (Batch 1 in progress, updated 2026-12-13)
 
-- **Authentication API only; no banking features yet.** Every Phase 1 auth endpoint is built and
-  passes the independent QA suite. Accounts, ledger and transfers do not exist yet, and no client
-  page uses the API yet. See [`roadmap.md`](roadmap.md).
+- **Web portals verified at the API level, not by clicking through a browser.** The customer and
+  operations portals are built and wired to the real API. The journeys were executed end to end by
+  `npm run verify:journeys`, which drives the client's own API, session and money modules against
+  the running stack through the Vite proxy. React rendering, the 15-minute inactivity lock (a
+  browser timer), the mobile layout and Web Locks across real tabs have **not** been checked in a
+  browser. The client has unit tests (money, session manager) but no component or browser tests.
+- **Missing endpoints the client works around, and does not invent:**
+  - No server-side filters on account statements (type, direction, date): history offers an
+    account selector and pagination only.
+  - No "sign out other sessions" endpoint: the security page revokes each other session with
+    `DELETE /auth/sessions/:id`, one by one.
+  - No single-customer admin endpoint: the customer overview is an expandable row of
+    `GET /admin/customers`.
+  - No list of recipients other than saved beneficiaries and the customer's own accounts:
+    transfers to anyone else go through adding a beneficiary first.
+- **The dashboard's recent activity is assembled in the browser** from page 1 of each account's
+  statement, because there is no cross-account activity endpoint.
+- **Admin dashboard counts come from `meta.totalItems`** of the list endpoints; there is no metrics
+  endpoint yet (Sprint D).
 - **Financial core tested only by developer tests.** No independent QA scenarios exist yet for
   accounts, transfers or beneficiaries. Transactions are proven on the local in-memory replica
   set; `npm run db:check` against Atlas has not been run (ADR 0002 requires the owner's
@@ -42,8 +58,6 @@ updated whenever a batch lands.
   replica set. The interactive command itself is tested with simulated terminals only.
 - **The reserved AUDITOR role has no permissions** until it is introduced deliberately. The
   contract table's AUDITOR column describes that future role.
-- **Client not checked in a browser.** The client builds and the dev server starts, but no one has
-  yet confirmed the landing page in a browser. It has no automated tests.
 - **18 moderate advisories accepted in development dependencies** (audit of 2026-12-10, not
   re-run since; a fresh audit is part of Batch 9). `npm audit` reports 18
   moderate findings, all from `glob` and `minimatch` inside the Jest test runner's dependency
