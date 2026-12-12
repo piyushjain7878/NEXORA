@@ -13,7 +13,8 @@
     "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest",
     "test:qa": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --config qa/jest.qa.config.js",
     "db:check": "node scripts/check-db.js",
-    "db:check:write": "node scripts/check-db.js --write"
+    "db:check:write": "node scripts/check-db.js --write",
+    "seed:admin": "node scripts/seed-admin.js"
   },
   "dependencies": {
     "argon2": "^0.45.2",

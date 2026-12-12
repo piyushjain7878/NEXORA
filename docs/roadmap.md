@@ -60,11 +60,13 @@ Batch 1 is delivered in small reviewed steps, each its own commit.
 - **Done** (foundations, commits `e3699d6`, `fa75e3a`): configuration, injected clock, error
   codes, the seven auth data models and indexes, key derivation, password policy with the offline
   blocklist, Argon2id hasher with a concurrency limit, and the audit service, with developer tests.
-- **Done, 1.A — housekeeping:** contract text for the invalid-credentials message, ROT-005/006
-  wording, stale documentation, a secret-setup command that never prints the secret, the Claude
-  Code activity log, and QA ownership rules for every AI coding agent.
+- **Done, 1.A — housekeeping** (commit `0799f31`): contract text for the invalid-credentials
+  message, ROT-005/006 wording, stale documentation, a secret-setup command that never prints the
+  secret, the Claude Code activity log, and QA ownership rules for every AI coding agent.
+- **Done, 1.B — admin bootstrap and permissions:** the one-time, transactional admin bootstrap
+  behind `npm run seed:admin` (interactive, hidden password entered twice), and the deny-by-default
+  CUSTOMER/ADMIN permission matrix. No route uses either yet.
 - **Next:**
-  - 1.B: admin bootstrap and `seed:admin`, role-to-permission matrix.
   - 1.C: token service, cookies, Origin check, register, login, bearer middleware, `/auth/me`.
   - 1.D: refresh rotation with grace and reuse detection, CSRF guard, logout, logout-all,
     session list and revoke.

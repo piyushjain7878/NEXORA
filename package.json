@@ -23,7 +23,8 @@
     "test:qa": "npm run test:qa -w server",
     "build": "npm run build -w client",
     "db:check": "npm run db:check -w server",
-    "db:check:write": "npm run db:check:write -w server"
+    "db:check:write": "npm run db:check:write -w server",
+    "seed:admin": "npm run seed:admin -w server"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -62,6 +62,42 @@ work yet.
   no updates. _Tested._
 - Money is integer paise only, with overflow detection. _Tested._
 
+### Admin bootstrap and permission matrix (Batch 1.B, implemented 2026-12-12)
+
+These are implemented and covered by developer tests. No HTTP route uses them yet: they become
+reachable from Batch 1.C onward.
+
+- **No default or hardcoded admin.** The only way to create an ADMIN is `npm run seed:admin`
+  (`server/scripts/seed-admin.js`), which runs `bootstrapAdmin()`
+  (`server/src/modules/auth/admin-bootstrap.js`). The QA harness calls the same routine.
+- **Interactive only.** The command refuses to run without a terminal, so a password can never be
+  passed in arguments, environment variables or files. The password is read twice in raw mode with
+  no echo at all (not even asterisks). It is never printed or logged, and never placed in an error
+  message or audit event. Ctrl-C cancels cleanly and restores the terminal.
+- **Same policy as registration**, checked before any database access. A rejected password, email
+  or name writes nothing.
+- **Atomic and once only.** The ADMIN user, the Argon2id credential, the `system_bootstrap` marker
+  (`_id: "admin"`) and the `admin_bootstrap` audit event are written in one transaction.
+  - A failure in any of these writes rolls all of them back, so the one-time opportunity is still
+    available afterwards.
+  - Concurrent runs are settled by the marker's unique `_id`.
+  - An existing account with the same email is never promoted.
+- **A refused repeat is audited** as an `admin_bootstrap` event with outcome `blocked` and severity
+  `warning`. It stores no email, name or password.
+- **No `AUTH_SECRET` needed.** The audit service may now be created without an IP-hash key for
+  callers that have no request. Such a service refuses any event that carries a client IP, so an
+  IP is never stored unhashed or silently dropped.
+- **Deny-by-default permissions** (`server/src/modules/auth/permissions.js`):
+  - one frozen matrix for CUSTOMER and ADMIN, exactly as in contract section 6;
+  - unknown roles, unknown permissions, non-strings and prototype keys such as `__proto__` are
+    refused;
+  - `session:revoke:any` and `user:manage` are marked as needing a step-up.
+- **Public registration produces CUSTOMER only** (`PUBLIC_REGISTRATION_ROLE`).
+- **AUDITOR:** the reserved AUDITOR role is deliberately **not** in the matrix yet, so a user
+  holding it would get no permissions at all. This differs from the AUDITOR column of the contract
+  table, which describes the future role. Nothing can assign AUDITOR, so the difference cannot be
+  observed.
+
 ## Phase 1 design: authentication and sessions (approved 2026-12-10, in progress)
 
 This phase covers OWASP API2 and ASVS V2, V3 and V4. The binding values and behaviour are in the

@@ -35,7 +35,7 @@ server/
 │   │   ├── transaction.js   withTransaction(): the only way to do atomic multi-document work
 │   │   └── selfCheck.js     preflight and transaction proof behind npm run db:check
 │   ├── lib/                 cross-cutting, framework-free: errors, response, money, logger, redact,
-│   │                        clock (injectable time source), httpHeaders
+│   │                        clock (injectable time source), httpHeaders, terminal (prompts)
 │   ├── middleware/          requestId, validate, notFound, errorHandler
 │   └── modules/             one folder per feature
 │       ├── health/          GET /api/v1/health, GET /api/v1/health/ready
@@ -47,8 +47,13 @@ server/
 │           ├── keys.js      per-purpose keys derived from AUTH_SECRET (HKDF)
 │           ├── audit.js     the only writer of security_events; scrubs secrets
 │           ├── email.js     email normalisation
-│           └── roles.js     CUSTOMER, ADMIN, reserved AUDITOR
+│           ├── auth.schemas.js  shared email and full-name rules (Zod)
+│           ├── roles.js     CUSTOMER, ADMIN, reserved AUDITOR
+│           ├── permissions.js   role-to-permission matrix, deny by default
+│           ├── admin-bootstrap.js  one-time first admin, in one transaction
+│           └── seed-admin-cli.js   prompts behind npm run seed:admin
 ├── scripts/check-db.js      Atlas connectivity and transaction check (read-only by default)
+├── scripts/seed-admin.js    npm run seed:admin: interactive, one-time first administrator
 ├── tests/                   developer tests (unit, api, integration)
 └── qa/                      independent QA harness (see ADR 0005)
 ```

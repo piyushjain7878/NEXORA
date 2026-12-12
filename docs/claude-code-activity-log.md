@@ -74,3 +74,49 @@ Fields:
   are Batch 1.B.
 - **Independently verified:** _pending — to be completed by the project owner._
 - **Outcome:** one local commit on `feature/phase-1-auth`, not pushed.
+
+## Activity 3 — Batch 1.B: admin bootstrap and permissions
+
+- **Date:** 2026-12-12
+- **Recorded first:** the Batch 1.A commit of Activity 2 is `0799f31`. It is local only and the
+  owner has approved it.
+- **Asked:** implement `admin-bootstrap.js` and `npm run seed:admin`:
+  - hidden password input, entered twice;
+  - the existing Argon2id hasher and audit service;
+  - no default credentials;
+  - once only and atomic;
+  - an explicit, deny-by-default CUSTOMER/ADMIN permission matrix, with no AUDITOR yet;
+  - developer tests.
+
+  No auth routes, and no changes to QA tests or expected results.
+
+- **Claude Code contributed:**
+  - `bootstrapAdmin()`:
+    - validates first, with no database access, using the shared email and name rules and the
+      existing password policy;
+    - hashes outside the transaction;
+    - writes the ADMIN user, credential, `system_bootstrap` marker and `admin_bootstrap` event in
+      one transaction;
+    - maps racing runs and an existing email to clear refusals;
+    - records refused repeats as `blocked` events without personal data.
+  - `npm run seed:admin`:
+    - refuses without a terminal;
+    - shows the target database;
+    - reads the password twice in raw mode with no echo;
+    - reports a policy problem before the confirmation;
+    - writes only after an explicit `yes`.
+
+    Terminal input is a small built-in module with no new dependency.
+
+  - `permissions.js`: the frozen contract matrix, deny by default, and the step-up permissions.
+    `PUBLIC_REGISTRATION_ROLE` is CUSTOMER.
+  - Changed the audit service so the bootstrap works without `AUTH_SECRET`. It can now be created
+    without an IP-hash key, and then refuses any event that carries an IP.
+  - 83 new developer tests.
+  - Found and reported a pre-existing teardown defect in the QA brute-force file, which Claude Code
+    did not fix. Corrected its own earlier omission of it in `qa-results.md`.
+- **Not done:**
+  - `seed:admin` was not run against Atlas or the real `server/.env`.
+  - `AUTH_SECRET` was not touched.
+- **Independently verified:** _pending — to be completed by the project owner._
+- **Outcome:** one local commit on `feature/phase-1-auth`, not pushed.

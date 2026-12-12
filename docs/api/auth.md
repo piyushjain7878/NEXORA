@@ -2,9 +2,9 @@
 
 - **Status:** contract, approved for implementation on 2026-12-10. Implementation is in progress
   (Batch 1, see [`roadmap.md`](../roadmap.md#batch-1-progress)): the data models, key derivation,
-  password policy, hasher and audit service exist, but **none of the endpoints below is built
-  yet**. This status line is the only part of the file updated on 2026-12-12; the contract itself
-  is unchanged.
+  password policy, hasher, audit service, permission matrix and `npm run seed:admin` exist, but
+  **none of the endpoints below is built yet**. This status line is the only part of the file
+  updated on 2026-12-12; the contract itself is unchanged.
 - **Scope:** customer registration, login, sessions, refresh-token rotation, logout, auto-lock,
   step-up verification, password change, permissions, a minimal admin surface, and the security
   audit log.

@@ -41,8 +41,9 @@ deliberate decision: see [ADR 0005](adr/0005-independent-qa.md).
 
 ## What the developer suite covers (updated 2026-12-12)
 
-13 suites, 262 tests, all passing (run of 2026-12-12). At the end of Batch 0 it was 8 suites and
-153 tests; the Batch 1 foundations added the auth suites listed below.
+16 suites, 345 tests, all passing (run of 2026-12-12, after Batch 1.B). At the end of Batch 0 it
+was 8 suites and 153 tests; the Batch 1 foundations brought it to 13 suites and 262 tests; Batch
+1.B added the permission, bootstrap and `seed:admin` suites listed below.
 
 - **Unit**
   - `money.test.js`: parsing (Western and Indian grouping, rejection of signs, exponents, third
@@ -58,6 +59,18 @@ deliberate decision: see [ADR 0005](adr/0005-independent-qa.md).
     local part, service name, the blocklist and its reduced forms, the submitted-password schema.
   - `password-hasher.test.js`: the Argon2id profile, salting, verification, dummy verification,
     and the concurrency limiter including fail-fast `503`.
+  - `permissions.test.js`: the matrix equals contract section 6, and the step-up permissions.
+    Deny by default: AUDITOR, unknown or differently cased roles, non-strings, prototype keys,
+    unknown permissions and wildcards all get nothing. Returned lists are frozen, and public
+    registration produces CUSTOMER.
+  - `seed-admin-cli.test.js`: the terminal reader through fake streams: no echo for hidden
+    input, raw mode restored, backspace, Ctrl-U, escape sequences, pasted lines, Ctrl-C and Ctrl-D,
+    refusal without a terminal. The `seed:admin` flow:
+    - refusal before any prompt once bootstrapped;
+    - a policy failure reported before the confirmation;
+    - mismatched passwords;
+    - no write without an explicit `yes`;
+    - the password never printed.
 - **API** (`app.test.js`): health and readiness (including failing, throwing and hanging checks),
   request IDs, 404s, error mapping without leaks, malformed and oversized bodies, flat query
   parsing, strict validation (mass assignment), security headers, CORS and preflight.
@@ -69,6 +82,17 @@ deliberate decision: see [ADR 0005](adr/0005-independent-qa.md).
 - **Integration, auth** (`auth-models.test.js`, `audit.test.js`): every auth collection and index,
   no TTL indexes, uniqueness (email, credential, token hash, session generation, admin bootstrap),
   strict schemas, the append-only security log, and audit events without secrets or raw IPs.
+  The audit service without an IP-hash key records request-less events and refuses events that
+  carry an IP.
+- **Integration, admin bootstrap** (`admin-bootstrap.test.js`):
+  - the full record set with production Argon2id;
+  - email and NFKC password normalisation;
+  - 14 invalid inputs that write nothing and leave the bootstrap available;
+  - repeated runs refused without changes and audited without secrets;
+  - five concurrent runs with exactly one winner;
+  - an existing customer's email is never promoted;
+  - rollback of every write when the audit event or the credential fails;
+  - logs carry the user ID only.
 
 ## What the independent QA suite contains (updated 2026-12-12)
 
@@ -77,9 +101,12 @@ deliberate decision: see [ADR 0005](adr/0005-independent-qa.md).
   approved and frozen on 2026-12-10. They are automated as 85 test definitions in
   `server/qa/tests/auth/`. Some definitions run once per input (`test.each`), so Jest reports
   **118** auth tests, or 120 including the self-check.
-- **Current result:** 2 passed, 118 failed. Every auth test fails because the endpoints do not
-  exist yet (`404`), or because the admin bootstrap module they call is missing. This is the
-  expected state before implementation; see [`qa-results.md`](qa-results.md).
+- **Current result (after Batch 1.B):** 2 passed, 118 failed. Every auth test fails at its first
+  HTTP request with `404`, because the endpoints do not exist yet. This is the expected state
+  before implementation; see [`qa-results.md`](qa-results.md).
+- **Known harness defect:** `brute-force.test.js` also reports a teardown error. Its nested QA apps
+  close the shared database connection, so the file's final `stop()` times out. This needs the QA
+  owner's decision; see `qa-results.md`, Run 3.
 
 ## Test categories required by the brief
 

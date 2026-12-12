@@ -22,6 +22,14 @@ updated whenever a batch lands.
 - **The independent auth QA suite fails** until the Batch 1 endpoints are built. This is expected
   and is logged in [`qa-results.md`](qa-results.md); the expected results are not changed to
   hide it.
+- **A QA harness teardown defect.** In `server/qa/tests/auth/brute-force.test.js`, the nested QA
+  apps close the shared database connection, so the file's final teardown times out. This error
+  has been present since the first Batch 1 QA run, and the file will keep failing on it even when
+  every scenario passes. Fixing it is the QA owner's decision.
+- **`seed:admin` has not been run against Atlas.** The bootstrap is tested against the in-memory
+  replica set. The interactive command itself is tested with simulated terminals only.
+- **The reserved AUDITOR role has no permissions** until it is introduced deliberately. The
+  contract table's AUDITOR column describes that future role.
 - **Client not checked in a browser.** The client builds and the dev server starts, but no one has
   yet confirmed the landing page in a browser. It has no automated tests.
 - **18 moderate advisories accepted in development dependencies** (audit of 2026-12-10, not

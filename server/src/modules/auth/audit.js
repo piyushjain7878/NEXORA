@@ -44,16 +44,26 @@ export function truncateUserAgent(userAgent) {
 }
 
 /**
- * @param {{ clock: import('../../lib/clock.js').Clock, ipHashKey: Buffer }} deps
+ * @param {{ clock: import('../../lib/clock.js').Clock, ipHashKey?: Buffer }} deps
+ *   ipHashKey may be left out only by request-less callers, such as the admin bootstrap command,
+ *   which has no client IP and must not need AUTH_SECRET. Such a service refuses any event that
+ *   does carry a client IP, so an IP can never be stored unhashed or silently dropped.
  */
 export function createAuditService({ clock, ipHashKey }) {
-  if (!clock || !Buffer.isBuffer(ipHashKey)) {
-    throw new TypeError('createAuditService requires a clock and an IP hash key');
+  if (!clock || typeof clock.now !== 'function') {
+    throw new TypeError('createAuditService requires a clock');
+  }
+  if (ipHashKey !== undefined && !Buffer.isBuffer(ipHashKey)) {
+    throw new TypeError('createAuditService: the IP hash key must be a Buffer');
   }
 
   /** Keyed hash of a client IP, or null when unknown. */
   function hashIp(ip) {
-    return typeof ip === 'string' && ip ? keyedHash(ipHashKey, ip) : null;
+    if (typeof ip !== 'string' || !ip) return null;
+    if (!ipHashKey) {
+      throw new TypeError('This audit service has no IP hash key and cannot record a client IP');
+    }
+    return keyedHash(ipHashKey, ip);
   }
 
   return Object.freeze({

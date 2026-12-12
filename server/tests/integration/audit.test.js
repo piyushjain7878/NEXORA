@@ -109,6 +109,30 @@ describe('createAuditService.record', () => {
   });
 });
 
+describe('createAuditService without an IP hash key (request-less callers)', () => {
+  const requestless = createAuditService({ clock: { now: () => AT } });
+
+  it('records an event that has no request, with a null IP hash', async () => {
+    await requestless.record({ type: 'admin_bootstrap', outcome: 'success' });
+    const [event] = await mongoose.connection.db.collection('security_events').find().toArray();
+    expect(event).toMatchObject({ type: 'admin_bootstrap', ipHash: null, requestId: null });
+  });
+
+  it('refuses an event that carries a client IP, so an IP is never stored unhashed', async () => {
+    await expect(
+      requestless.record({ type: 'login_success', outcome: 'success', req: fakeReq() }),
+    ).rejects.toThrow(/IP hash key/);
+    expect(await SecurityEvent.countDocuments({})).toBe(0);
+  });
+
+  it('still rejects a missing clock or a key that is not a Buffer', () => {
+    expect(() => createAuditService({ ipHashKey: keys.ipHash })).toThrow(TypeError);
+    expect(() => createAuditService({ clock: { now: () => AT }, ipHashKey: 'secret' })).toThrow(
+      TypeError,
+    );
+  });
+});
+
 describe('helpers', () => {
   it('truncates user agents to 200 code points', () => {
     expect(truncateUserAgent('a'.repeat(500))).toHaveLength(200);

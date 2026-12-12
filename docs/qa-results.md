@@ -103,3 +103,36 @@ This is **not a test run**.
 - Spec changes: ROT-005 and ROT-006 wording only (record above).
 - Notes: the same 2 passed / 118 failed result was observed before any Batch 1.A change. Batch 1.A
   does not reduce the failures and does not try to.
+
+## Run 3 — 2026-12-12 — Batch 1.B (admin bootstrap and permissions)
+
+- Commit: uncommitted Batch 1.B changes on top of `0799f31` (`feature/phase-1-auth`). The commit
+  is recorded in `docs/claude-code-activity-log.md`.
+- Command: `npm run test:qa`
+- Suites / tests: 1 suite passed, 5 failed; **2 passed, 118 failed, 120 total** (unchanged).
+- Scenarios exercised: all five Phase 1 area files and the harness self-check.
+- Failures: all 118 auth tests. **All 118 now fail at an HTTP request that gets `404`**, because no
+  `/auth/*` or `/admin/*` route exists yet. The 5 failures that Run 2 attributed to the missing
+  `admin-bootstrap.js` are gone: `qa.bootstrapAdmin` now runs. For example, QA-AUTH-RBAC-008 now
+  passes its first checks:
+  - the weak password is rejected;
+  - there is no `system_bootstrap` document and no ADMIN;
+  - the valid bootstrap succeeds.
+
+  It then stops at the admin's sign-in (`404`). No failure points at a defect in Batch 1.B code.
+  Fix: Batches 1.C–1.G.
+
+- **Harness defect, present since Run 1 of Batch 1 and not reported until now:**
+  `qa/tests/auth/brute-force.test.js` also reports "Test suite failed to run", with
+  `MongooseError: Connection operation buffering timed out after 10000ms` in its `afterAll`
+  (`qa.stop()` → `dropDatabase`).
+  - Cause: the file starts nested QA apps (around lines 410 and 450). Their `stop()` calls
+    `disconnectDatabase()`, which closes the single shared Mongoose connection. The outer app's
+    final `stop()` then waits for a connection that no longer exists.
+  - It does not change the test counts, and it is not caused by any implementation code.
+  - It will keep that file red after every scenario passes, unless the harness is changed.
+  - It sits in `qa/support/http.js` and `qa/tests/`, so it is **reported to the QA owner, not
+    fixed by Claude Code**.
+  - Correction: the Run 2 entry above did not mention this error. The raw output of Run 2 (and of
+    the pre-1.A baseline) contains it too.
+- Spec changes: none. No QA test, spec or support file changed.

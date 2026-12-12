@@ -16,8 +16,9 @@ batch plan and what is complete. Only what is listed as complete there should be
   (verified 2026-12-10).
 - **Batch 1 — Identity and sessions** (Phase 1 authentication): in progress on the
   `feature/phase-1-auth` branch. The contract, the frozen independent QA scenarios, the auth data
-  models, key derivation, password policy, Argon2id hasher and audit service exist. **No
-  authentication endpoint exists yet**, so the independent auth QA tests fail until they are built.
+  models, key derivation, password policy, Argon2id hasher, audit service, permission matrix and
+  the one-time admin bootstrap (`npm run seed:admin`) exist. **No authentication endpoint exists
+  yet**, so the independent auth QA tests fail until they are built.
 
 ## Technology
 
@@ -70,6 +71,10 @@ npm run dev                          # API + client together
 - `npm run db:check` — read-only Atlas preflight: connection, replica set, transaction support
 - `npm run db:check:write` — writes: proves commit and rollback in a temporary, self-deleting
   collection
+- `npm run seed:admin` — writes: creates the first administrator, once. Interactive only: it
+  prompts for email and name, then for the password twice without showing it, shows the target
+  database and asks for confirmation. There are no default admin credentials, and every later run
+  refuses without changing anything.
 
 Run the commands from the repository root. Never paste the secret into chat, an issue or a
 screenshot. If it is ever exposed, delete the `AUTH_SECRET` line from `server/.env` and run the
