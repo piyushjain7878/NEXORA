@@ -9,13 +9,20 @@
 export const API_BASE = '/api/v1';
 
 export class ApiError extends Error {
-  constructor({ status, code, message, details, requestId }) {
+  constructor({ status, code, message, details, requestId, retryAfterSeconds }) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.details = details;
     this.requestId = requestId;
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+
+  /** The message for a form field, from the API's validation details (`body.<field>`). */
+  fieldMessage(field) {
+    if (!Array.isArray(this.details)) return undefined;
+    return this.details.find((d) => d.path === `body.${field}`)?.message;
   }
 }
 
@@ -52,7 +59,15 @@ export async function apiRequest(path, init = {}) {
 
   const body = await parseBody(response);
   if (body?.success === true) {
-    return { data: body.data, meta: body.meta, status: response.status };
+    return {
+      data: body.data,
+      meta: body.meta,
+      status: response.status,
+      replayed: response.headers.get('idempotent-replayed') === 'true',
+    };
+  }
+  if (response.ok && body === null) {
+    return { data: null, meta: undefined, status: response.status, replayed: false }; // 204
   }
 
   // A JSON error envelope from the API, or something else entirely (e.g. the dev proxy answering
@@ -64,7 +79,17 @@ export async function apiRequest(path, init = {}) {
     message: error?.message ?? 'The API returned an unexpected response.',
     details: error?.details,
     requestId: body?.requestId,
+    retryAfterSeconds: Number(response.headers.get('retry-after')) || undefined,
   });
+}
+
+/** Request options for a JSON body. */
+export function jsonBody(method, body, headers = {}) {
+  return {
+    method,
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body ?? {}),
+  };
 }
 
 export function apiGet(path, { signal } = {}) {

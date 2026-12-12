@@ -1,29 +1,51 @@
 @import 'tailwindcss';
 
 /*
- * Initial design tokens. The full design system (type scale, data tables, charts, states) is
- * built in Batch 7; these tokens give both portals one consistent base from day one.
+ * NEXORA design tokens. Deep navy/graphite chrome, light working surfaces, electric blue for
+ * primary actions and amber for actions that move money or need attention.
  */
 @theme {
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
+  /* Chrome */
+  --color-navy-950: #070c18;
+  --color-navy-900: #0b1324;
+  --color-navy-800: #121c33;
+  --color-navy-700: #1b2744;
+  --color-navy-600: #2a3858;
+  --color-navy-300: #9aa8c7;
+  --color-navy-200: #c7d0e3;
+
   /* Neutrals */
   --color-ink: #0b1220;
-  --color-ink-muted: #4a5568;
+  --color-ink-muted: #5a6478;
   --color-surface: #ffffff;
-  --color-canvas: #f5f7fa;
-  --color-line: #e2e8f0;
+  --color-canvas: #f3f5f9;
+  --color-line: #e3e7ef;
+  --color-line-strong: #cfd6e3;
 
-  /* Brand */
-  --color-brand-600: #0f5c56;
-  --color-brand-700: #0b4742;
-  --color-brand-50: #e8f3f2;
+  /* Brand: electric blue */
+  --color-brand-50: #eef3ff;
+  --color-brand-100: #dbe5ff;
+  --color-brand-400: #5b8cff;
+  --color-brand-500: #2f6bff;
+  --color-brand-600: #1f57e6;
+  --color-brand-700: #1844b8;
+
+  /* Accent: amber */
+  --color-amber-50: #fff7e6;
+  --color-amber-400: #ffb938;
+  --color-amber-500: #f59e0b;
+  --color-amber-600: #d97f06;
 
   /* Status */
   --color-positive: #157f3d;
-  --color-negative: #b42318;
+  --color-positive-50: #e8f6ee;
+  --color-negative: #c0262d;
+  --color-negative-50: #fdecec;
   --color-warning: #b54708;
+  --color-warning-50: #fff4e5;
 }
 
 @layer base {
@@ -32,10 +54,11 @@
     color: var(--color-ink);
     background-color: var(--color-canvas);
     -webkit-font-smoothing: antialiased;
+    font-feature-settings: 'tnum' 1;
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-brand-600);
+    outline: 2px solid var(--color-brand-500);
     outline-offset: 2px;
   }
 
@@ -46,5 +69,14 @@
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+@layer components {
+  .input {
+    @apply block w-full rounded-lg border border-line-strong bg-surface px-3 py-2.5 text-sm text-ink shadow-xs transition-colors placeholder:text-ink-muted/70 hover:border-navy-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 focus:outline-none disabled:cursor-not-allowed disabled:bg-canvas;
+  }
+  .input[aria-invalid='true'] {
+    @apply border-negative focus:ring-negative-50;
   }
 }

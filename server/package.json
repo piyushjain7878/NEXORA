@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "node --watch src/server.js",
+    "demo": "node scripts/demo-server.js",
     "start": "node src/server.js",
     "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest",
     "test:qa": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --config qa/jest.qa.config.js",

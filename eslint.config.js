@@ -75,6 +75,12 @@ export default defineConfig([
   },
 
   {
+    name: 'nexora/client-tests',
+    files: ['client/**/*.test.js', 'client/scripts/**/*.js'],
+    languageOptions: { globals: { ...globals.node } },
+  },
+
+  {
     name: 'nexora/client-config',
     files: ['client/vite.config.js'],
     languageOptions: { globals: { ...globals.node } },
