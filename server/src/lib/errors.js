@@ -20,6 +20,7 @@ export const ERROR_CODES = Object.freeze({
   PAYLOAD_TOO_LARGE: 413,
   UNSUPPORTED_MEDIA_TYPE: 415,
   UNPROCESSABLE: 422,
+  INSUFFICIENT_FUNDS: 422,
   RATE_LIMITED: 429,
   INTERNAL_ERROR: 500,
   SERVICE_UNAVAILABLE: 503,
@@ -100,6 +101,12 @@ export class AppError extends Error {
 
   static refreshConflict(message = 'Session is being refreshed by another request. Retry once.') {
     return new AppError('REFRESH_CONFLICT', message);
+  }
+
+  // Money movement.
+
+  static insufficientFunds(message = 'Insufficient available balance for this transfer') {
+    return new AppError('INSUFFICIENT_FUNDS', message);
   }
 
   /** @param {number} retryAfterSeconds */

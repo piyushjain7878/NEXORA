@@ -149,3 +149,15 @@ This is **not a test run**.
 operation buffering timed out after 10000ms` in `afterAll`, `qa.stop()` → `dropDatabase`). Every
   test in that file passes. The defect stays with the QA owner; it is not fixed or hidden here.
 - Spec changes: none. No QA test, spec or support file changed.
+
+## Run 5 — 2026-12-12 — Sprint B (financial core)
+
+- Commit: Sprint B changes on top of `8059017` (`feature/phase-1-auth`). The commit is recorded in
+  `docs/claude-code-activity-log.md`.
+- Command: `npm run test:qa`
+- Suites / tests: 5 suites passed, 1 failed; **120 passed, 0 failed, 120 total** (unchanged).
+- Scenarios exercised: all five Phase 1 area files and the harness self-check. There are no QA
+  scenarios for the financial core yet; it is covered by developer tests only.
+- Failures: no test fails. `qa/tests/auth/brute-force.test.js` is still reported as a failed suite
+  only because of the harness teardown defect described in Run 3. It stays with the QA owner.
+- Spec changes: none. No QA test, spec or support file changed.

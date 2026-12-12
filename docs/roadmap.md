@@ -72,8 +72,11 @@ Batch 1 is delivered in small reviewed steps, each its own commit.
   step-up, password change, brute-force throttling (keys A, B, C with leases), registration limit,
   coarse limiter, deny-by-default authorization, and the two admin endpoints. All 120 independent
   QA tests pass (see [`qa-results.md`](qa-results.md), Run 4).
+- **Done, Sprint B — financial core:** accounts, double-entry append-only ledger with
+  reconciliation, idempotent internal transfers with atomic no-overdraft debits, statements,
+  beneficiaries, and admin customers, transaction monitor, freeze, deposit and reversal
+  ([`api/banking.md`](api/banking.md)).
 - **Next:**
-  - Sprint B: accounts, double-entry ledger, transfers with idempotency, history, beneficiaries.
   - Sprint C: frontend customer and admin pages, including authentication.
   - Sprint D: risk rules and flags, in-app notifications, operations metrics.
 

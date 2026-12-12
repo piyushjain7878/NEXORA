@@ -29,6 +29,10 @@ export const SECURITY_EVENT_TYPES = Object.freeze([
   'authz_denied',
   'csrf_rejected',
   'admin_bootstrap',
+  // Sprint B: privileged money and account actions by staff.
+  'account_status_changed',
+  'admin_deposit',
+  'admin_reversal',
 ]);
 
 export const EVENT_OUTCOMES = Object.freeze(['success', 'failure', 'blocked']);

@@ -33,6 +33,7 @@ describe('loadEnv', () => {
       logLevel: 'silent',
       trustProxy: 0,
       auth: { secret: VALID.AUTH_SECRET, cookieSecure: true, rateLimitPerMinute: 60 },
+      banking: { openingCreditPaise: 1_000_000 },
     });
     expect(Object.isFrozen(config)).toBe(true);
     expect(Object.isFrozen(config.mongo)).toBe(true);

@@ -82,6 +82,14 @@ export const envSchema = z
     TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(0),
     // Coarse per-IP limit across all /auth/* endpoints, per fixed 60-second window.
     AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(60),
+    // Simulated funds credited to a customer's FIRST account from the system funding account, so
+    // the educational demo has money to move. Integer paise; 0 disables it. Max ₹1,00,000.
+    SIMULATION_OPENING_CREDIT_PAISE: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(10_000_000)
+      .default(1_000_000),
   })
   .superRefine((env, ctx) => {
     if (!env.COOKIE_SECURE && env.NODE_ENV === 'production') {
@@ -139,6 +147,7 @@ export function loadEnv(source = process.env) {
       cookieSecure: env.COOKIE_SECURE,
       rateLimitPerMinute: env.AUTH_RATE_LIMIT_PER_MINUTE,
     }),
+    banking: Object.freeze({ openingCreditPaise: env.SIMULATION_OPENING_CREDIT_PAISE }),
   });
 }
 

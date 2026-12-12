@@ -18,6 +18,20 @@ updated whenever a batch lands.
 - **Authentication API only; no banking features yet.** Every Phase 1 auth endpoint is built and
   passes the independent QA suite. Accounts, ledger and transfers do not exist yet, and no client
   page uses the API yet. See [`roadmap.md`](roadmap.md).
+- **Financial core tested only by developer tests.** No independent QA scenarios exist yet for
+  accounts, transfers or beneficiaries. Transactions are proven on the local in-memory replica
+  set; `npm run db:check` against Atlas has not been run (ADR 0002 requires the owner's
+  confirmation, and it needs `AUTH_SECRET`).
+- **Banking permissions are not listed by `GET /auth/me`.** The Phase 1 contract fixes that list
+  (QA-AUTH-RBAC-007); they live in a separate matrix until the contract and its QA are updated.
+- **Ledger immutability is enforced in the application only**, like the audit log: the Mongoose
+  models refuse updates and deletes, but a database user with write access could bypass them.
+- **Beneficiary lookup confirms that an account number exists** and shows a short payee name.
+  Account numbers are 12 random digits and there is no per-user lookup limit yet (Sprint D).
+- **No transfer limits beyond ₹10,00,000 per transfer**, and no step-up for customer transfers;
+  daily limits and risk rules are Sprint D.
+- **Reversal needs the payee's funds.** A reversal never overdraws; if the payee has spent the
+  money it is refused, and a frozen payee account must be unfrozen first.
 - **The coarse auth rate limiter is in memory, per process.** With several API instances, each
   counts separately. The brute-force throttle and registration limit are in MongoDB and shared.
 - **A QA harness teardown defect.** In `server/qa/tests/auth/brute-force.test.js`, the nested QA

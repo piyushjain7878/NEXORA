@@ -143,3 +143,24 @@ Fields:
   teardown defect is still reported, not fixed.
 - **Independently verified:** _pending — to be completed by the project owner._
 - **Outcome:** one local commit on `feature/phase-1-auth`, not pushed.
+
+## Activity 5 — Sprint B: financial core
+
+- **Date:** 2026-12-12
+- **Recorded first:** the Sprint A commit of Activity 4 is `8059017`. It is local only; the owner
+  accepted it subject to final review.
+- **Asked:** accounts, double-entry ledger, transfers with idempotency and concurrency protection,
+  history and beneficiaries, with developer tests of the financial invariants.
+- **Claude Code contributed:**
+  - Models: `accounts`, `journals`, `ledger_entries` (append-only), `beneficiaries`,
+    `idempotency_keys`, with indexes created at startup.
+  - `ledger.service.js`: balanced two-line journals posted inside the caller's transaction, with
+    an atomic no-overdraft debit, and a reconciliation report.
+  - Idempotency: claim, execute and complete in one transaction; replay and mismatch handling.
+  - Accounts, transfers, beneficiaries, and admin customers, transactions, reconciliation, freeze,
+    deposit and reversal endpoints; a separate banking permission matrix.
+  - 39 new developer tests, including concurrent transfers, racing duplicate keys and rollback.
+- **Not done:** `npm run db:check` against Atlas (needs the owner's confirmation and
+  `AUTH_SECRET`). No frontend yet.
+- **Independently verified:** _pending — to be completed by the project owner._
+- **Outcome:** one local commit on `feature/phase-1-auth`, not pushed.

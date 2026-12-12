@@ -62,11 +62,15 @@ export function authenticateBearer(ctx, service) {
   };
 }
 
-/** Deny by default: the role stored in the database must hold the permission. */
-export function authorize(ctx, permission) {
+/**
+ * Deny by default: the role stored in the database must hold the permission.
+ * @param {(role: unknown, permission: string) => boolean} [check] the matrix to consult
+ *   (the Phase 1 matrix by default; banking routes pass hasBankingPermission)
+ */
+export function authorize(ctx, permission, check = hasPermission) {
   return async function authorizeMiddleware(req, _res, next) {
     const auth = req.auth;
-    if (!auth || !hasPermission(auth.user.role, permission)) {
+    if (!auth || !check(auth.user.role, permission)) {
       await ctx.audit.record({
         type: 'authz_denied',
         outcome: 'blocked',

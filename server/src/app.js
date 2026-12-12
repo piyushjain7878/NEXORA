@@ -13,6 +13,7 @@ import { safeErrorSerializer } from './lib/logger.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFound } from './middleware/notFound.js';
 import { REQUEST_ID_HEADER, requestId } from './middleware/requestId.js';
+import { bankingRoutes } from './modules/accounts/banking.routes.js';
 import { adminAuthRoutes } from './modules/auth/admin.routes.js';
 import { createAuthContext } from './modules/auth/auth.context.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
@@ -95,7 +96,7 @@ export function createApp({
         REQUEST_ID_HEADER,
         CLIENT_HEADER,
       ],
-      exposedHeaders: [REQUEST_ID_HEADER],
+      exposedHeaders: [REQUEST_ID_HEADER, 'Idempotent-Replayed'],
       maxAge: 600,
     }),
   );
@@ -107,6 +108,11 @@ export function createApp({
   api.use('/health', healthRoutes({ readinessChecks, checkTimeoutMs }));
   api.use('/auth', authRoutes(auth, authService));
   api.use('/admin', adminAuthRoutes(auth, authService));
+  const banking = bankingRoutes(auth, authService, config.banking);
+  api.use('/accounts', banking.accountRouter);
+  api.use('/transfers', banking.transferRouter);
+  api.use('/beneficiaries', banking.beneficiaryRouter);
+  api.use('/admin', banking.adminRouter);
   extendRoutes?.(api);
   app.use(API_PREFIX, api);
 
