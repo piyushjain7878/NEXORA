@@ -136,3 +136,16 @@ This is **not a test run**.
   - Correction: the Run 2 entry above did not mention this error. The raw output of Run 2 (and of
     the pre-1.A baseline) contains it too.
 - Spec changes: none. No QA test, spec or support file changed.
+
+## Run 4 — 2026-12-12 — Sprint A (authentication API)
+
+- Commit: Sprint A changes on top of `2968ccb` (`feature/phase-1-auth`). The commit is recorded in
+  `docs/claude-code-activity-log.md`.
+- Command: `npm run test:qa`
+- Suites / tests: 5 suites passed, 1 failed; **120 passed, 0 failed, 120 total**.
+- Scenarios exercised: all five Phase 1 area files and the harness self-check.
+- Failures: no test fails. `qa/tests/auth/brute-force.test.js` is still reported as a failed suite
+  **only** because of the harness teardown defect described in Run 3 (`MongooseError: Connection
+operation buffering timed out after 10000ms` in `afterAll`, `qa.stop()` → `dropDatabase`). Every
+  test in that file passes. The defect stays with the QA owner; it is not fixed or hidden here.
+- Spec changes: none. No QA test, spec or support file changed.

@@ -120,3 +120,26 @@ Fields:
   - `AUTH_SECRET` was not touched.
 - **Independently verified:** _pending — to be completed by the project owner._
 - **Outcome:** one local commit on `feature/phase-1-auth`, not pushed.
+
+## Activity 4 — Sprint A: authentication API
+
+- **Date:** 2026-12-12
+- **Recorded first:** the Batch 1.B commit of Activity 3 is `2968ccb`. It is local only and the
+  owner has approved it.
+- **Asked:** implement every Phase 1 auth endpoint from `docs/api/auth.md` in one sprint, test
+  continuously, and stop at the milestone with a report.
+- **Claude Code contributed:**
+  - `tokens.js`, `cookies.js`: access JWTs, refresh tokens (stored as hashes), signed device
+    cookies, cookie flags.
+  - `throttle.js`: keys A, B and C with decay and leases; registration limit; coarse limiter.
+  - `session.rules.js`, `auth.service.js`: register, login, refresh rotation with grace and reuse
+    detection, logout, logout-all, lock, unlock, activity, step-up, password change, sessions.
+  - `auth.middleware.js`, `auth.routes.js`, `admin.routes.js`, `auth.context.js`: Origin and CSRF
+    checks, bearer authentication, deny-by-default authorization, the admin endpoints, wiring in
+    `createApp`, and the hasher warm-up at startup.
+  - Request schemas for login, unlock, step-up, password change and the admin endpoints.
+  - 19 new developer tests (unit and integration).
+- **Not done:** no frontend page uses the API yet. `AUTH_SECRET` was not touched. The QA harness
+  teardown defect is still reported, not fixed.
+- **Independently verified:** _pending — to be completed by the project owner._
+- **Outcome:** one local commit on `feature/phase-1-auth`, not pushed.

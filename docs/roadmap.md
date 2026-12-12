@@ -66,15 +66,16 @@ Batch 1 is delivered in small reviewed steps, each its own commit.
 - **Done, 1.B — admin bootstrap and permissions:** the one-time, transactional admin bootstrap
   behind `npm run seed:admin` (interactive, hidden password entered twice), and the deny-by-default
   CUSTOMER/ADMIN permission matrix. No route uses either yet.
+- **Done, Sprint A (former 1.C–1.G) — authentication API:** access tokens, refresh cookies with
+  rotation, grace window and reuse detection, Origin and CSRF checks, register, login, bearer
+  middleware, `/auth/me`, logout, logout-all, sessions list and revoke, lock, unlock, activity,
+  step-up, password change, brute-force throttling (keys A, B, C with leases), registration limit,
+  coarse limiter, deny-by-default authorization, and the two admin endpoints. All 120 independent
+  QA tests pass (see [`qa-results.md`](qa-results.md), Run 4).
 - **Next:**
-  - 1.C: token service, cookies, Origin check, register, login, bearer middleware, `/auth/me`.
-  - 1.D: refresh rotation with grace and reuse detection, CSRF guard, logout, logout-all,
-    session list and revoke.
-  - 1.E: brute-force throttling (keys A, B, C), registration limit, coarse limiter, `503`.
-  - 1.F: lock, unlock, activity, step-up, password change.
-  - 1.G: authorization middleware, admin security-events and session revocation.
-  - 1.H: full QA run, security review, documentation.
-  - 1.I: frontend authentication integration.
+  - Sprint B: accounts, double-entry ledger, transfers with idempotency, history, beneficiaries.
+  - Sprint C: frontend customer and admin pages, including authentication.
+  - Sprint D: risk rules and flags, in-app notifications, operations metrics.
 
 ## Cut-lines
 

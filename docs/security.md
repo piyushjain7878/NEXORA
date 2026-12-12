@@ -98,7 +98,7 @@ reachable from Batch 1.C onward.
   table, which describes the future role. Nothing can assign AUDITOR, so the difference cannot be
   observed.
 
-## Phase 1 design: authentication and sessions (approved 2026-12-10, in progress)
+## Phase 1 design: authentication and sessions (approved 2026-12-10, API implemented 2026-12-12)
 
 This phase covers OWASP API2 and ASVS V2, V3 and V4. The binding values and behaviour are in the
 contract [`api/auth.md`](api/auth.md). This section records **why** the design looks the way it
@@ -177,6 +177,27 @@ implemented and tested.
 - IP-based limits depend on `TRUST_PROXY` being set correctly.
 - The audit log is append-only by application convention only.
 - The auto-lock relies on the client reporting activity.
+
+### Implementation notes (Sprint A, implemented 2026-12-12)
+
+- **Access tokens:** HS256 only, verified against the injected clock; the payload holds only the
+  user and session IDs. The role is always read from the database, so a role change takes effect
+  on the next request.
+- **Refresh tokens:** only a SHA-256 hash is stored. Rotation is a compare-and-swap on the
+  session's generation inside a MongoDB transaction, so concurrent refreshes give one `200` and
+  `409` for the rest; reuse outside the grace window revokes the session.
+- **Bearer and cookie are kept apart:** bearer endpoints never read the refresh cookie, and cookie
+  endpoints never accept a bearer token. Cookie endpoints require an allowed `Origin` **and**
+  `X-Nexora-Client: web`.
+- **Throttling** state is keyed by an HMAC of the email, device or IP, never stored in clear.
+  Concurrent login attempts on one key are admitted one at a time (a lease), so parallel requests
+  cannot check more passwords than the cooldown table allows. A developer test sends 12 parallel
+  wrong passwords and verifies exactly 3 are checked.
+- **Step-up grants** are spent with a single atomic update, so of two concurrent protected
+  requests at most one succeeds.
+- **Uniform failures:** an unknown email, a disabled account and a wrong password all cost one
+  Argon2 verification and return the same `401` without cookies. A duplicate registration is
+  hashed first and returns the same `202`.
 
 ## Planned
 

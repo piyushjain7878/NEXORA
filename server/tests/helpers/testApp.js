@@ -35,6 +35,7 @@ export function buildTestApp({
   extendRoutes,
   configOverrides,
   clock,
+  passwordHasher,
 } = {}) {
   const { logger, lines } = captureLogger();
   const app = createApp({
@@ -44,6 +45,7 @@ export function buildTestApp({
     readinessChecks,
     checkTimeoutMs,
     extendRoutes,
+    passwordHasher,
   });
   return { app, logLines: lines };
 }

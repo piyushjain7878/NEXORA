@@ -15,13 +15,11 @@ updated whenever a batch lands.
 
 ## Current state (Batch 1 in progress, updated 2026-12-12)
 
-- **No banking features and no working authentication yet.** Batch 0 (foundation) is complete.
-  Batch 1 has its contract, frozen QA scenarios, auth data models and building blocks (password
-  policy, hasher, keys, audit service), but no authentication endpoint. Accounts, ledger and
-  transfers do not exist. See [`roadmap.md`](roadmap.md).
-- **The independent auth QA suite fails** until the Batch 1 endpoints are built. This is expected
-  and is logged in [`qa-results.md`](qa-results.md); the expected results are not changed to
-  hide it.
+- **Authentication API only; no banking features yet.** Every Phase 1 auth endpoint is built and
+  passes the independent QA suite. Accounts, ledger and transfers do not exist yet, and no client
+  page uses the API yet. See [`roadmap.md`](roadmap.md).
+- **The coarse auth rate limiter is in memory, per process.** With several API instances, each
+  counts separately. The brute-force throttle and registration limit are in MongoDB and shared.
 - **A QA harness teardown defect.** In `server/qa/tests/auth/brute-force.test.js`, the nested QA
   apps close the shared database connection, so the file's final teardown times out. This error
   has been present since the first Batch 1 QA run, and the file will keep failing on it even when

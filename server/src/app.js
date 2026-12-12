@@ -13,6 +13,10 @@ import { safeErrorSerializer } from './lib/logger.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFound } from './middleware/notFound.js';
 import { REQUEST_ID_HEADER, requestId } from './middleware/requestId.js';
+import { adminAuthRoutes } from './modules/auth/admin.routes.js';
+import { createAuthContext } from './modules/auth/auth.context.js';
+import { authRoutes } from './modules/auth/auth.routes.js';
+import { createAuthService } from './modules/auth/auth.service.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 
 export const API_PREFIX = '/api/v1';
@@ -35,6 +39,7 @@ function logLevelFor(_req, res, err) {
  * @param {number} [deps.checkTimeoutMs] per-check timeout for readiness
  * @param {(router: import('express').Router) => void} [deps.extendRoutes]
  *   test seam: mount extra routes under /api/v1 before the 404 handler
+ * @param {object} [deps.passwordHasher] test seam: a hasher with cheaper Argon2 parameters
  */
 export function createApp({
   config,
@@ -43,12 +48,16 @@ export function createApp({
   readinessChecks,
   checkTimeoutMs,
   extendRoutes,
+  passwordHasher,
 }) {
   if (!config || !logger) throw new TypeError('createApp requires config and logger');
   assertClock(clock);
 
   const app = express();
   app.locals.clock = clock;
+  const auth = createAuthContext({ config, clock, hasher: passwordHasher });
+  const authService = createAuthService(auth);
+  app.locals.auth = auth;
 
   // Hardening of Express itself.
   app.disable('x-powered-by');
@@ -96,6 +105,8 @@ export function createApp({
 
   const api = express.Router();
   api.use('/health', healthRoutes({ readinessChecks, checkTimeoutMs }));
+  api.use('/auth', authRoutes(auth, authService));
+  api.use('/admin', adminAuthRoutes(auth, authService));
   extendRoutes?.(api);
   app.use(API_PREFIX, api);
 

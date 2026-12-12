@@ -42,6 +42,8 @@ async function main() {
   await ensureAuthIndexes();
 
   const app = createApp({ config, logger, readinessChecks: { database: isDatabaseReady } });
+  // Compute the dummy hash now, so the first login for an unknown email is not measurably faster.
+  await app.locals.auth.hasher.warmUp();
   const server = createServer(app);
   await listen(server, config.port);
   logger.info({ port: config.port, env: config.nodeEnv }, 'NEXORA API listening');
