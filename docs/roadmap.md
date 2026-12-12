@@ -14,9 +14,10 @@ scenarios independently, implement, run the developer and QA suites, and log the
    tooling, configuration, logging, errors and envelope, money library, database layer and
    transaction helper, developer test harness, independent QA harness, client scaffold,
    documentation.
-1. **Identity and sessions** (est. 6 h). _Status: not started._ User model, Argon2id, access JWT
-   plus rotating hashed refresh cookie with reuse detection, logout and logout-everywhere, RBAC,
-   rate limiting and lockout, security audit log.
+1. **Identity and sessions** (est. 6 h). _Status: in progress (branch `feature/phase-1-auth`)._
+   User model, Argon2id, access JWT plus rotating hashed refresh cookie with reuse detection,
+   logout and logout-everywhere, RBAC, rate limiting and lockout, security audit log. Progress and
+   the remaining steps are listed under [Batch 1 progress](#batch-1-progress).
 2. **Accounts and ledger core** (est. 6 h). _Status: not started._ Accounts, system accounts,
    journals and immutable ledger entries, balanced-posting invariant, deposits and withdrawals,
    object-level authorization.
@@ -36,6 +37,42 @@ scenarios independently, implement, run the developer and QA suites, and log the
    reconciliation, audit explorer, analytics.
 9. **Hardening and submission** (est. 4 h). _Status: not started._ Security review, full QA
    regression run, seed data, final documentation, limitations, Code0 activity log.
+
+## Mapping to the project phases
+
+The owner also tracks the work as five phases. The numbered batches above stay the unit of
+planning, review and reporting; this table only cross-references them.
+
+| Phase | Scope                                                                                                                                                                                                          | Batches                                                                                                                            |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Configuration and infrastructure verification, authentication, sessions, refresh rotation, RBAC, failed-login protection, CSRF and cookie security, step-up, audit events, frontend authentication integration | 0 (foundation, complete); 1; the authentication flows of 7, brought forward as step 1.I                                            |
+| 2     | Accounts, double-entry ledger, transaction engine, idempotency, concurrency protection, reconciliation                                                                                                         | 2; 3 (transfers, idempotency, concurrency); the reconciliation part of 4                                                           |
+| 3     | Beneficiaries, risk evaluation, transaction operations, notifications, administrative console                                                                                                                  | 3 (beneficiaries); 4 (risk scoring, reversals); 5 (MFA); 6 (notifications and the admin API that the console uses)                 |
+| 4     | Complete customer and operations UI, independent QA, security hardening, regression testing                                                                                                                    | 7; 8; the review and regression parts of 9                                                                                         |
+| 5     | Deployment, GitHub documentation, demonstration, final submission                                                                                                                                              | the documentation and submission parts of 9. **Deployment is not yet planned in any batch** and needs its own plan before Phase 5. |
+
+## Batch 1 progress
+
+Batch 1 is delivered in small reviewed steps, each its own commit.
+
+- **Done** (contract and QA, commits `bea761d`, `1f4b696`, `e6cd459`): the API contract
+  [`api/auth.md`](api/auth.md), ADR 0006, and 78 independent QA scenarios, approved and frozen.
+- **Done** (foundations, commits `e3699d6`, `fa75e3a`): configuration, injected clock, error
+  codes, the seven auth data models and indexes, key derivation, password policy with the offline
+  blocklist, Argon2id hasher with a concurrency limit, and the audit service, with developer tests.
+- **Done, 1.A — housekeeping:** contract text for the invalid-credentials message, ROT-005/006
+  wording, stale documentation, a secret-setup command that never prints the secret, the Claude
+  Code activity log, and QA ownership rules for every AI coding agent.
+- **Next:**
+  - 1.B: admin bootstrap and `seed:admin`, role-to-permission matrix.
+  - 1.C: token service, cookies, Origin check, register, login, bearer middleware, `/auth/me`.
+  - 1.D: refresh rotation with grace and reuse detection, CSRF guard, logout, logout-all,
+    session list and revoke.
+  - 1.E: brute-force throttling (keys A, B, C), registration limit, coarse limiter, `503`.
+  - 1.F: lock, unlock, activity, step-up, password change.
+  - 1.G: authorization middleware, admin security-events and session revocation.
+  - 1.H: full QA run, security review, documentation.
+  - 1.I: frontend authentication integration.
 
 ## Cut-lines
 

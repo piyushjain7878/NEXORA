@@ -44,6 +44,19 @@ Supporting rules:
 - The import boundary is enforced by tooling. Spec authorship and "no edits to expected results"
   are process rules, auditable through git history and the results log.
 
+## Amendment — 2026-12-12: the rules bind every AI coding agent
+
+- **Decided by:** the project owner, when Claude Code began contributing (Batch 1.A).
+- The rules above name Code0 because it was the only agent when this ADR was written. They now
+  apply to **every AI coding agent** working on the implementation, including Claude Code: no agent
+  changes a QA expected result, a QA test or a support seam so that a failing test passes; a
+  disputed scenario goes to the spec owner, who alone may change it, and the change is logged with
+  the name of the agent that applied it.
+- Each agent's contributions are logged separately and are not reattributed:
+  [`code0-activity-log.md`](../code0-activity-log.md) and
+  [`claude-code-activity-log.md`](../claude-code-activity-log.md).
+- The original decision text above is kept unchanged as the historical record.
+
 ## Limitations
 
 - A separate QA session is still an AI model. Its independence comes from information separation

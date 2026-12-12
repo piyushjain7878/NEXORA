@@ -150,3 +150,8 @@ Only the spec owner changes a scenario. Record every change here and in `docs/qa
   - **CSRF-005:** another user's planted cookie is replaced, not revoked. That user's session
     stays valid and can still refresh from its own client.
 - 2026-12-10: **all 78 scenarios approved and frozen** by the owner, with the changes above.
+- 2026-12-12, **owner direction, wording only**, applied by Claude Code (area C,
+  `auth-tokens-rotation.md`): the expected results of **ROT-005** and **ROT-006** said "same as
+  ROT-004". Since the 2026-12-10 decision, ROT-004 is the non-revoking `409` case, so the
+  reference contradicted the frozen tests. Both now spell out the reuse response that the frozen
+  tests already assert. No test file, expected behaviour or freeze status changed.

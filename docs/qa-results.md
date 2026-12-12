@@ -72,3 +72,34 @@ have not run yet, because the implementation does not exist.
 - Rationale: [ADR 0006](adr/0006-refresh-concurrency-session-switching-step-up.md). The full list
   of resolved questions is in `server/qa/specs/phase-1-auth.md`.
 - From now on, frozen expected results are not changed to suit the implementation.
+
+## Spec change record — 2026-12-12 — ROT-005 and ROT-006 wording (no behaviour change)
+
+This is **not a test run**.
+
+- Directed by: the project owner, 2026-12-12. Applied by: Claude Code.
+- **QA-AUTH-ROT-005, QA-AUTH-ROT-006** (`server/qa/specs/auth-tokens-rotation.md`): the expected
+  results said "same as ROT-004". After the 2026-12-10 decision, ROT-004 is the non-revoking `409`
+  case, so the text contradicted the frozen tests. Both now spell out the reuse response:
+  `401 UNAUTHENTICATED`, cookie cleared, session revoked, one high-severity
+  `refresh_token_reuse` event, and the newest token and its access token rejected. This is exactly
+  what the frozen tests assert.
+- Test files, expected behaviour and freeze status: unchanged.
+
+## Run 2 — 2026-12-12 — Batch 1.A (housekeeping): pre-implementation baseline
+
+- Commit: uncommitted. The working tree is the Batch 1.A documentation changes plus the contract
+  text for the default invalid-credentials message (`server/src/lib/errors.js`), on top of
+  `fa75e3a` on `feature/phase-1-auth`. The commit is recorded in
+  `docs/claude-code-activity-log.md`.
+- Command: `npm run test:qa`
+- Suites / tests: 1 suite passed, 5 failed; **2 passed, 118 failed, 120 total**. (85 auth test
+  definitions; `test.each` expands them to 118 Jest tests.)
+- Scenarios exercised: all five Phase 1 area files and the harness self-check.
+- Failures: all 118 auth tests. **Root cause: the Phase 1 endpoints are not implemented yet.**
+  113 fail on their first request with `404` (no `/auth/*` or `/admin/*` route); 5 fail because
+  `src/modules/auth/admin-bootstrap.js`, which `qa.bootstrapAdmin` loads, does not exist yet. No
+  failure points at a defect in existing code. Fix: Batches 1.B–1.G. Re-run: after each of them.
+- Spec changes: ROT-005 and ROT-006 wording only (record above).
+- Notes: the same 2 passed / 118 failed result was observed before any Batch 1.A change. Batch 1.A
+  does not reduce the failures and does not try to.

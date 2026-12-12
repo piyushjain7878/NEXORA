@@ -85,7 +85,8 @@ export class AppError extends Error {
   // Authentication. Messages are deliberately generic: they never say whether the email exists,
   // which factor was wrong, or why a session ended.
 
-  static invalidCredentials(message = 'Invalid email or password') {
+  // The default is the exact contract text (docs/api/auth.md section 4.2); QA asserts it verbatim.
+  static invalidCredentials(message = 'Email or password is incorrect.') {
     return new AppError('INVALID_CREDENTIALS', message);
   }
 

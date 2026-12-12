@@ -12,7 +12,12 @@
 Under active development in reviewed batches. See [`docs/roadmap.md`](docs/roadmap.md) for the
 batch plan and what is complete. Only what is listed as complete there should be assumed to work.
 
-- **Batch 0 — Foundation** (workspace, config, database layer, test harnesses, docs): in progress.
+- **Batch 0 — Foundation** (workspace, config, database layer, test harnesses, docs): complete
+  (verified 2026-12-10).
+- **Batch 1 — Identity and sessions** (Phase 1 authentication): in progress on the
+  `feature/phase-1-auth` branch. The contract, the frozen independent QA scenarios, the auth data
+  models, key derivation, password policy, Argon2id hasher and audit service exist. **No
+  authentication endpoint exists yet**, so the independent auth QA tests fail until they are built.
 
 ## Technology
 
@@ -47,8 +52,9 @@ replica set; on first run this downloads a test-only `mongod` binary into the pr
 ```bash
 npm install
 cp server/.env.example server/.env   # then fill in your own values — never commit this file
-# AUTH_SECRET is required. Generate one and paste it into server/.env:
-node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
+# AUTH_SECRET is required. This writes a fresh random one straight into server/.env and never
+# prints it. It refuses to replace a secret that is already set (rotating it signs everyone out).
+node -e "const fs=require('node:fs'),f='server/.env',t=fs.readFileSync(f,'utf8');if(/^AUTH_SECRET=\S/m.test(t)){console.log('AUTH_SECRET is already set; nothing changed.');process.exit()}const s=require('node:crypto').randomBytes(48).toString('base64url');fs.writeFileSync(f,t.replace(/^AUTH_SECRET=.*\r?\n?/m,'').replace(/\n*$/,'\n')+'AUTH_SECRET='+s+'\n');console.log('AUTH_SECRET written to server/.env (value not shown).')"
 npm run db:check                     # read-only: confirms connection and transaction support
 npm run dev                          # API + client together
 ```
@@ -65,6 +71,12 @@ npm run dev                          # API + client together
 - `npm run db:check:write` — writes: proves commit and rollback in a temporary, self-deleting
   collection
 
+Run the commands from the repository root. Never paste the secret into chat, an issue or a
+screenshot. If it is ever exposed, delete the `AUTH_SECRET` line from `server/.env` and run the
+command again: the new secret signs everyone out and invalidates device cookies.
+
 ## Documentation
 
-Documentation lives in [`docs/`](docs/) and is filled in as each batch lands.
+Documentation lives in [`docs/`](docs/) and is filled in as each batch lands. AI-assisted work is
+recorded in [`docs/code0-activity-log.md`](docs/code0-activity-log.md) (Code0) and
+[`docs/claude-code-activity-log.md`](docs/claude-code-activity-log.md) (Claude Code).

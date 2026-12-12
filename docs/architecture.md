@@ -1,7 +1,8 @@
 # Architecture
 
 NEXORA is an educational digital-banking simulation built on the MERN stack. This document
-describes the architecture as it exists now (end of Batch 0) and the structure later batches
+describes the architecture as it exists now (Batch 0 complete, Batch 1 in progress) and the
+structure later batches
 follow. Planned parts are marked as such; see [`roadmap.md`](roadmap.md) for when they land.
 
 ## Shape: a modular monolith
@@ -33,10 +34,20 @@ server/
 │   │   ├── connection.js    connect, verify transaction support, readiness ping, query hardening
 │   │   ├── transaction.js   withTransaction(): the only way to do atomic multi-document work
 │   │   └── selfCheck.js     preflight and transaction proof behind npm run db:check
-│   ├── lib/                 cross-cutting, framework-free: errors, response, money, logger, redact
+│   ├── lib/                 cross-cutting, framework-free: errors, response, money, logger, redact,
+│   │                        clock (injectable time source), httpHeaders
 │   ├── middleware/          requestId, validate, notFound, errorHandler
 │   └── modules/             one folder per feature
-│       └── health/          GET /api/v1/health, GET /api/v1/health/ready
+│       ├── health/          GET /api/v1/health, GET /api/v1/health/ready
+│       └── auth/            Batch 1, in progress: no routes yet
+│           ├── models/      users, user_credentials, auth_sessions, refresh_tokens,
+│           │                auth_throttles, security_events, system_bootstrap
+│           ├── password/    policy (NIST-style), offline blocklist, Argon2id hasher + limiter
+│           ├── data/        bundled NCSC top-100k password list
+│           ├── keys.js      per-purpose keys derived from AUTH_SECRET (HKDF)
+│           ├── audit.js     the only writer of security_events; scrubs secrets
+│           ├── email.js     email normalisation
+│           └── roles.js     CUSTOMER, ADMIN, reserved AUDITOR
 ├── scripts/check-db.js      Atlas connectivity and transaction check (read-only by default)
 ├── tests/                   developer tests (unit, api, integration)
 └── qa/                      independent QA harness (see ADR 0005)
@@ -71,7 +82,10 @@ Middleware order in `createApp()` (`server/src/app.js`), and why:
 9. **errorHandler**: the only place an error becomes an HTTP response.
 
 Express itself is hardened in `createApp()`: `x-powered-by` off, the `simple` query parser (no
-nested objects from query strings), and `trust proxy` off until a proxy is deliberately configured.
+nested objects from query strings), and `trust proxy` set from `TRUST_PROXY` (default `0`: off,
+so `X-Forwarded-For` is ignored until a proxy is deliberately configured). `createApp()` also takes
+an injectable `clock`, which every expiry, delay and lock rule reads, so tests can move time
+without sleeping.
 
 ### Configuration
 

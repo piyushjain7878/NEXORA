@@ -13,13 +13,19 @@ updated whenever a batch lands.
   Running several API instances would need shared state for rate limiting (for example Redis),
   which is not introduced until it is needed.
 
-## Current state (end of Batch 0)
+## Current state (Batch 1 in progress, updated 2026-12-12)
 
-- **No banking features yet.** Batch 0 is the foundation only: no users, authentication, accounts,
-  ledger or transfers. See [`roadmap.md`](roadmap.md).
+- **No banking features and no working authentication yet.** Batch 0 (foundation) is complete.
+  Batch 1 has its contract, frozen QA scenarios, auth data models and building blocks (password
+  policy, hasher, keys, audit service), but no authentication endpoint. Accounts, ledger and
+  transfers do not exist. See [`roadmap.md`](roadmap.md).
+- **The independent auth QA suite fails** until the Batch 1 endpoints are built. This is expected
+  and is logged in [`qa-results.md`](qa-results.md); the expected results are not changed to
+  hide it.
 - **Client not checked in a browser.** The client builds and the dev server starts, but no one has
   yet confirmed the landing page in a browser. It has no automated tests.
-- **18 moderate advisories accepted in development dependencies.** `npm audit` reports 18
+- **18 moderate advisories accepted in development dependencies** (audit of 2026-12-10, not
+  re-run since; a fresh audit is part of Batch 9). `npm audit` reports 18
   moderate findings, all from `glob` and `minimatch` inside the Jest test runner's dependency
   tree. Production dependencies report none (`npm audit --omit=dev`), and the affected packages
   are not in the production tree or the client bundle. The fix npm offers (downgrading Jest with
@@ -27,13 +33,15 @@ updated whenever a batch lands.
   risk: development tooling runs on the developer's machine with full permissions. Details,
   advisories, the decision and the conditions for revisiting it are in
   [`security.md`](security.md#dependency-audit).
-- **No continuous integration** and no git history yet.
+- **No continuous integration.** Checks run only when someone runs them locally. (Git history
+  exists: `main` is published; Batch 1 work is on a local feature branch.)
 
 ## Testing
 
-- **QA independence is procedural.** The import boundary is enforced by ESLint; who writes the
-  scenarios and the rule that Code0 never edits expected results are process rules, auditable
-  through git history and [`qa-results.md`](qa-results.md).
+- **QA independence is procedural.** The import boundary is enforced by ESLint. Who writes the
+  scenarios, and the rule that no AI coding agent (Code0 or Claude Code) changes an expected result
+  to make a test pass, are process rules, auditable through git history and
+  [`qa-results.md`](qa-results.md).
 - **A separate QA session is still an AI model.** Its independence comes from not seeing the
   implementation and from the owner's review.
 - **QA runs in-process** against an in-memory database, not against a deployed environment.

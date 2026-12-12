@@ -165,8 +165,12 @@
 - **Requirement:** auth.md §4.3 (reuse: at exactly 10 s after the rotation or later)
 - **Preconditions:** v0 → v1 at R
 - **Steps:** at exactly R+10 s, refresh with v0 (first presentation).
-- **Expected result:** same as ROT-004: 401 + cleared cookie, session revoked, one high-severity
-  `refresh_token_reuse` event, v1 and its access token rejected.
+- **Expected result:** `401 UNAUTHENTICATED`, `nexora_rt` cleared (`Max-Age=0`,
+  `Path=/api/v1/auth`), no `accessToken`. The session is revoked (`revokedAt` set) and exactly one
+  `refresh_token_reuse` event of severity `high` is recorded for it. The newest token v1 then gets
+  `401 UNAUTHENTICATED` with its cookie cleared, and v1's access token gets `401 UNAUTHENTICATED`
+  on `/auth/me`. (This is the reuse response. It is not ROT-004, which is a `409` that revokes
+  nothing.)
 - **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-ROT-006 — Replaying a token two generations old is reuse
@@ -175,7 +179,10 @@
 - **Requirement:** auth.md §4.3 (reuse: any older token)
 - **Preconditions:** v0 → v1 → v2, back to back with no clock advance
 - **Steps:** immediately refresh with v0.
-- **Expected result:** same as ROT-004 (newest = v2), even though v1's rotation was 0 s ago.
+- **Expected result:** the same reuse response as ROT-005, with v2 as the newest token, even
+  though v1's rotation was 0 s ago: `401 UNAUTHENTICATED` with `nexora_rt` cleared, the session
+  revoked, exactly one high-severity `refresh_token_reuse` event, and v2 and its access token
+  rejected with `401 UNAUTHENTICATED`.
 - **Status:** Approved, frozen 2026-12-10
 
 ### QA-AUTH-ROT-007 — Two concurrent refreshes: one 200, one 409, no reuse
@@ -222,3 +229,9 @@
   author, Area C
 - 2026-12-10 — QA-AUTH-ROT-003, ROT-004, ROT-005, ROT-008 — changed by owner decision (grace window `[R, R + 10 s)`, any number of in-window presentations give 409, no revocation); applied by Code0 as directed. See phase-1-auth.md and ADR 0006.
 - 2026-12-10 — all scenarios — approved and frozen by the owner
+- 2026-12-12 — QA-AUTH-ROT-005, QA-AUTH-ROT-006 — **wording only**, directed by the owner and
+  applied by Claude Code. Both said "same as ROT-004", but the 2026-12-10 decision turned ROT-004
+  into the non-revoking `409` case, so the reference had become contradictory. The expected
+  results are now written out as the reuse response that the frozen tests already assert
+  (`expectReuse` in `tests/auth/tokens-rotation.test.js`). No test file and no expected behaviour
+  changed.

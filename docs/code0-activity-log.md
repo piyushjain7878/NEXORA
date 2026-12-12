@@ -4,6 +4,9 @@ A factual record of how Code0 (the AI coding agent used on this project) contrib
 project owner verified independently, and the outcome. The submission requires 3–5 genuine
 activities; entries are added as they happen and are not rewritten afterwards.
 
+> Note added 2026-12-12: from Batch 1.A onwards, work by Claude Code is recorded separately in
+> [`claude-code-activity-log.md`](claude-code-activity-log.md). The entries below are unchanged.
+
 Fields:
 
 - **Asked:** what the project owner requested.

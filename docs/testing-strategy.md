@@ -7,7 +7,8 @@ deliberate decision: see [ADR 0005](adr/0005-independent-qa.md).
 
 ### Developer tests (`server/tests/`, `npm test`)
 
-- Written by Code0 alongside the implementation.
+- Written alongside the implementation by the AI coding agent doing the work (Code0 up to
+  commit `fa75e3a`; Claude Code from Batch 1.A), and reviewed by the project owner.
 - Prove that plumbing and units behave as designed: configuration, money arithmetic, error
   mapping, middleware, the database layer.
 - **Not independent evidence.** They share the implementation's assumptions, so a misunderstood
@@ -19,7 +20,8 @@ deliberate decision: see [ADR 0005](adr/0005-independent-qa.md).
   requirements and the reviewed API contract, never `server/src`.
 - Black-box: tests reach the application only over HTTP, through `qa/support/`. ESLint fails if a
   QA test imports implementation code.
-- Code0 never edits a QA expected result. Every run is appended to
+- No AI coding agent (Code0 or Claude Code) edits a QA expected result to make a test pass. Only
+  the project owner can change one, and every change is logged. Every run is appended to
   [`qa-results.md`](qa-results.md), failures included.
 - Details and the scenario template: [`server/qa/README.md`](../server/qa/README.md).
 
@@ -37,9 +39,10 @@ deliberate decision: see [ADR 0005](adr/0005-independent-qa.md).
 - **Atlas is unreachable from tests.** The setup overwrites `MONGODB_URI`, and the helpers refuse
   any address other than `127.0.0.1`.
 
-## What the developer suite covers (end of Batch 0)
+## What the developer suite covers (updated 2026-12-12)
 
-8 suites, 153 tests.
+13 suites, 262 tests, all passing (run of 2026-12-12). At the end of Batch 0 it was 8 suites and
+153 tests; the Batch 1 foundations added the auth suites listed below.
 
 - **Unit**
   - `money.test.js`: parsing (Western and Indian grouping, rejection of signs, exponents, third
@@ -50,6 +53,11 @@ deliberate decision: see [ADR 0005](adr/0005-independent-qa.md).
   - `redact.test.js`, `logger.test.js`: connection strings, credentials and Atlas hosts removed
     from text, log fields and nested error causes.
   - `errors-response.test.js`: error codes, statuses and the response envelope.
+  - `auth-keys.test.js`: one independent key per purpose derived from `AUTH_SECRET`, keyed hashes.
+  - `password-policy.test.js`: length in code points after NFKC, repeats, ascending runs, email
+    local part, service name, the blocklist and its reduced forms, the submitted-password schema.
+  - `password-hasher.test.js`: the Argon2id profile, salting, verification, dummy verification,
+    and the concurrency limiter including fail-fast `503`.
 - **API** (`app.test.js`): health and readiness (including failing, throwing and hanging checks),
   request IDs, 404s, error mapping without leaks, malformed and oversized bodies, flat query
   parsing, strict validation (mass assignment), security headers, CORS and preflight.
@@ -58,9 +66,20 @@ deliberate decision: see [ADR 0005](adr/0005-independent-qa.md).
   transactions with no lost updates, operator neutralisation, the `db:check` preflight and
   transaction proof (including refusal to touch an existing collection), refusal of a standalone
   server, and connection errors without credentials.
+- **Integration, auth** (`auth-models.test.js`, `audit.test.js`): every auth collection and index,
+  no TTL indexes, uniqueness (email, credential, token hash, session generation, admin bootstrap),
+  strict schemas, the append-only security log, and audit events without secrets or raw IPs.
 
-The independent QA suite currently contains only a harness self-check (2 tests), which is not a
-QA scenario. Independent scenarios begin with Batch 1.
+## What the independent QA suite contains (updated 2026-12-12)
+
+- A harness self-check (2 tests), written in Batch 0. It is not a QA scenario.
+- **Phase 1 authentication:** 78 scenarios in five area specs (`server/qa/specs/auth-*.md`),
+  approved and frozen on 2026-12-10. They are automated as 85 test definitions in
+  `server/qa/tests/auth/`. Some definitions run once per input (`test.each`), so Jest reports
+  **118** auth tests, or 120 including the self-check.
+- **Current result:** 2 passed, 118 failed. Every auth test fails because the endpoints do not
+  exist yet (`404`), or because the admin bootstrap module they call is missing. This is the
+  expected state before implementation; see [`qa-results.md`](qa-results.md).
 
 ## Test categories required by the brief
 
