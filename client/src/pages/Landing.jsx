@@ -5,14 +5,14 @@ import { Wordmark } from '../components/Wordmark.jsx';
 
 const ENTRY_POINTS = [
   {
-    to: '/app',
-    title: 'Customer banking portal',
-    description: 'Accounts, transfers, beneficiaries and statements.',
+    to: '/register',
+    title: 'Open a customer profile',
+    description: 'Register, open a savings account and try transfers, payees and statements.',
   },
   {
-    to: '/admin',
-    title: 'Operations console',
-    description: 'Reviews, reconciliation, audit and analytics for bank staff.',
+    to: '/login',
+    title: 'Sign in',
+    description: 'Customers reach their banking portal; staff reach the operations console.',
   },
 ];
 

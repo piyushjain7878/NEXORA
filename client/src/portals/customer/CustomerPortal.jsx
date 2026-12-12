@@ -1,15 +1,35 @@
-// Customer banking portal (/app/*). Loaded as its own bundle; screens arrive in Batch 7.
-import { ComingSoon, PortalShell } from '../../components/PortalShell.jsx';
+// Customer banking portal (/app/*). Loaded as its own bundle, only for CUSTOMER sessions.
+import { Route, Routes } from 'react-router';
+import { AppShell } from '../../components/AppShell.jsx';
+import { SecuritySettingsPage } from '../../pages/SecuritySettings.jsx';
+import { NotFound } from '../../pages/NotFound.jsx';
+import { AccountDetailPage, AccountsPage, TransactionsPage } from './Accounts.jsx';
+import { BeneficiariesPage } from './Beneficiaries.jsx';
+import { Dashboard } from './Dashboard.jsx';
+import { TransferPage } from './Transfer.jsx';
 
-export function CustomerShell() {
-  return <PortalShell label="Banking" accentClass="border-t-4 border-t-brand-600" />;
-}
+const NAV = [
+  { to: '/app', label: 'Dashboard', icon: 'home', end: true },
+  { to: '/app/accounts', label: 'Accounts', icon: 'accounts' },
+  { to: '/app/transfer', label: 'Transfer', icon: 'transfer' },
+  { to: '/app/beneficiaries', label: 'Payees', icon: 'payees' },
+  { to: '/app/transactions', label: 'History', icon: 'history' },
+  { to: '/app/security', label: 'Security', icon: 'security' },
+];
 
-export function CustomerHome() {
+export default function CustomerPortal() {
   return (
-    <ComingSoon
-      title="Customer banking portal"
-      description="Sign-in, accounts, transfers, beneficiaries and statements will appear here."
-    />
+    <Routes>
+      <Route element={<AppShell label="Banking" items={NAV} />}>
+        <Route index element={<Dashboard />} />
+        <Route path="accounts" element={<AccountsPage />} />
+        <Route path="accounts/:accountId" element={<AccountDetailPage />} />
+        <Route path="transfer" element={<TransferPage />} />
+        <Route path="beneficiaries" element={<BeneficiariesPage />} />
+        <Route path="transactions" element={<TransactionsPage />} />
+        <Route path="security" element={<SecuritySettingsPage />} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
   );
 }
