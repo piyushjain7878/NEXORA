@@ -18,6 +18,8 @@ const ICONS = {
   ledger: 'M5 4h14v16H5zM9 8h6M9 12h6M9 16h3',
   events:
     'M12 9v4M12 17h.01M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z',
+  bell: 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4',
+  flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
 };
 
 export function Icon({ name, className = 'size-5' }) {
@@ -55,7 +57,15 @@ function Nav({ items, onNavigate }) {
           }
         >
           <Icon name={item.icon} />
-          {item.label}
+          <span className="flex-1">{item.label}</span>
+          {item.badge > 0 && (
+            <span
+              className="min-w-5 rounded-full bg-amber-500 px-1.5 text-center text-xs leading-5 font-semibold text-navy-950 tabular-nums"
+              aria-label={`${item.badge} unread`}
+            >
+              {item.badge > 99 ? '99+' : item.badge}
+            </span>
+          )}
         </NavLink>
       ))}
     </nav>
@@ -110,6 +120,7 @@ export function AppShell({ label, items }) {
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const close = () => setOpen(false);
+  const alerts = items.reduce((sum, item) => sum + (item.badge ?? 0), 0);
 
   const sidebar = (
     <div className="flex h-full flex-col gap-8 bg-navy-950 px-4 py-6">
@@ -140,6 +151,12 @@ export function AppShell({ label, items }) {
           onClick={() => setOpen(true)}
         >
           Menu
+          {alerts > 0 && (
+            <span
+              className="ml-1.5 inline-block size-2 rounded-full bg-amber-500"
+              aria-label={`${alerts} unread`}
+            />
+          )}
         </Button>
       </header>
       {open && (

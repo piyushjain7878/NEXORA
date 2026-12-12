@@ -137,7 +137,10 @@ export function createSessionManager({
         headers: { ...init.headers, Authorization: `Bearer ${accessToken}` },
       });
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
+      // Only these 401s are about the token or session. Any other 401 (INVALID_CREDENTIALS from a
+      // wrong password at step-up or password change) is an answer to the request itself: it is
+      // passed to the caller and never retried, so a password is never sent twice.
+      if (err instanceof ApiError && err.status === 401 && err.code !== 'INVALID_CREDENTIALS') {
         if (err.code === 'SESSION_LOCKED') {
           markLocked();
         } else if (!retried) {

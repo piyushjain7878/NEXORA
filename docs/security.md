@@ -199,13 +199,43 @@ implemented and tested.
   Argon2 verification and return the same `401` without cookies. A duplicate registration is
   hashed first and returns the same `202`.
 
+## Web client and end-to-end hardening (Sprint C, reviewed 2026-12-13)
+
+- **Token storage.** The access token (5 minutes) is held only in memory; the refresh token is an
+  HttpOnly, `SameSite=Strict` cookie scoped to `/api/v1/auth` (`Secure` in production; the
+  configuration refuses `COOKIE_SECURE=false` when `NODE_ENV=production`). A unit test scans the
+  client source for any use of `localStorage`, `sessionStorage`, `indexedDB` or
+  `document.cookie`, and the browser check confirms after sign-in that web storage holds no
+  token and `document.cookie` shows no auth cookie. (The production bundle contains the word
+  `sessionStorage` only inside react-router's own view-transition code, which stores no token.)
+- **Cookie endpoints and CSRF.** Refresh, logout, lock and unlock require an allowed `Origin`
+  and `X-Nexora-Client: web`. Probed live on 2026-12-13: a foreign Origin, a missing Origin and a
+  missing header are each refused with `403`; a CORS preflight from a foreign origin receives no
+  `Access-Control-Allow-Origin`.
+- **Refresh concurrency.** One refresh at a time per page (single-flight) and per browser (Web
+  Lock `nexora-refresh`); a `409 REFRESH_CONFLICT` is retried once. Verified in Chrome with three
+  tabs opened at once and with access tokens expiring in three tabs at once: every refresh `200`,
+  no reuse detected.
+- **Inactivity.** After 15 minutes without input in any tab the client locks every tab and calls
+  `POST /auth/lock`; the server applies its own idle rule as well. Verified in Chrome with a
+  test-only clock (activity in one tab keeps the others unlocked).
+- **Role isolation.** Customer routes, admin routes and their bundles are separated in the client;
+  the API refuses cross-role calls (`403`) and other customers' objects (`404`).
+- **Step-up.** Freeze/unfreeze, simulated deposit and reversal each require a fresh single-use
+  grant (developer tests for all three). Password change requires one too.
+- **Defect fixed (D1, 2026-12-13).** The client treated a `401 INVALID_CREDENTIALS` from step-up
+  like an expired token: it refreshed, sent the same wrong password a second time and then signed
+  the user out. That doubled the server's failure count (the session was revoked after the third
+  mistake instead of the fifth). Now only token/session 401s are retried; a regression test
+  covers it.
+- **Demo credentials.** `npm run demo` creates its administrator from `DEMO_ADMIN_EMAIL` /
+  `DEMO_ADMIN_PASSWORD` (or a random password printed once) in an in-memory database. No demo
+  password exists in the code, the client bundle or the documentation.
+
 ## Planned
 
-- **Batch 2–3: object-level authorization (OWASP API1)**
-  - Every account, transaction and beneficiary lookup filtered by owner; other customers'
-    resources answer `NOT_FOUND`. Dedicated tests per endpoint.
-- **Batch 3: duplicate transactions**
-  - Mandatory `Idempotency-Key` on money movement.
+- **Done in Sprint B:** object-level authorization (owner-filtered lookups, `NOT_FOUND` for
+  other customers' resources) and mandatory `Idempotency-Key` on every money movement.
 - **Batch 5: multi-factor authentication**
   - TOTP enrolment, recovery codes, step-up verification for high-value transfers.
 - **Batch 6: real-time channel**

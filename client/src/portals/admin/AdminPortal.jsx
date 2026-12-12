@@ -18,6 +18,7 @@ import { SecuritySettingsPage } from '../../pages/SecuritySettings.jsx';
 import { formatDateTime, typeLabel } from '../../lib/format.js';
 import { formatPaise } from '../../lib/money.js';
 import { CustomersPage } from './Customers.jsx';
+import { RiskFlagsPage } from './RiskFlags.jsx';
 import { ReconciliationPage, SecurityEventsPage } from './Oversight.jsx';
 import { TransactionsMonitorPage } from './Transactions.jsx';
 
@@ -25,6 +26,7 @@ const NAV = [
   { to: '/admin', label: 'Overview', icon: 'home', end: true },
   { to: '/admin/customers', label: 'Customers', icon: 'customers' },
   { to: '/admin/transactions', label: 'Transactions', icon: 'transfer' },
+  { to: '/admin/risk-flags', label: 'Risk flags', icon: 'flag' },
   { to: '/admin/reconciliation', label: 'Reconciliation', icon: 'ledger' },
   { to: '/admin/security-events', label: 'Security events', icon: 'events' },
   { to: '/admin/security', label: 'My security', icon: 'security' },
@@ -56,7 +58,8 @@ function AdminOverview() {
   const denied = useApiResource('/admin/security-events?type=authz_denied&pageSize=1');
   const reuse = useApiResource('/admin/security-events?type=refresh_token_reuse&pageSize=1');
   const recon = useApiResource('/admin/ledger/reconciliation');
-  const error = customers.error ?? txns.error ?? events.error ?? recon.error;
+  const risk = useApiResource('/admin/risk-flags?status=open&pageSize=1');
+  const error = customers.error ?? txns.error ?? events.error ?? recon.error ?? risk.error;
 
   return (
     <>
@@ -66,7 +69,7 @@ function AdminOverview() {
         description="Live view of customers, the ledger and security signals."
       />
       <ErrorBanner error={error} />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
         <Kpi
           label="Customers"
           value={customers.meta?.totalItems}
@@ -85,6 +88,13 @@ function AdminOverview() {
           value={recon.data && (recon.data.balanced ? 'Balanced' : 'Check failed')}
           tone={recon.data && (recon.data.balanced ? 'text-positive' : 'text-negative')}
           hint={recon.data && `Σ balances ${formatPaise(recon.data.totalBalancePaise)}`}
+        />
+        <Kpi
+          label="Open risk flags"
+          value={risk.meta?.openCount}
+          to="/admin/risk-flags"
+          tone={risk.meta?.openCount ? 'text-amber-600' : undefined}
+          hint="Transfers awaiting review"
         />
         <Kpi
           label="Security events"
@@ -185,6 +195,7 @@ export default function AdminPortal() {
         <Route index element={<AdminOverview />} />
         <Route path="customers" element={<CustomersPage />} />
         <Route path="transactions" element={<TransactionsMonitorPage />} />
+        <Route path="risk-flags" element={<RiskFlagsPage />} />
         <Route path="reconciliation" element={<ReconciliationPage />} />
         <Route path="security-events" element={<SecurityEventsPage />} />
         <Route path="security" element={<SecuritySettingsPage />} />

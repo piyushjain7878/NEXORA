@@ -30,9 +30,10 @@ export function LockScreen() {
     <FullPageStatus title="Your session is locked">
       <p>
         {state.user
-          ? `For your security, ${state.user.fullName.split(' ')[0]}, NEXORA locked after a period of inactivity.`
-          : 'For your security, this session was locked.'}{' '}
-        Enter your password to continue.
+          ? `${state.user.fullName.split(' ')[0]}, your session is locked.`
+          : 'This session is locked.'}{' '}
+        NEXORA locks after 15 minutes without activity, or when you lock it. Enter your password to
+        continue.
       </p>
       <form onSubmit={submit} className="mt-6 space-y-4 rounded-2xl bg-surface p-5 text-left">
         <Field

@@ -114,6 +114,7 @@ const EVENT_TYPES = [
   'account_status_changed',
   'admin_deposit',
   'admin_reversal',
+  'risk_flag_reviewed',
 ];
 
 const SEVERITY_TONE = { info: 'neutral', warning: 'warning', high: 'negative' };

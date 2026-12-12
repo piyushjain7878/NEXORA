@@ -206,6 +206,31 @@ async function main() {
     bobHistory.data[0].direction === 'credit' &&
       bobHistory.data[0].counterparty.name === 'Alice R.',
   );
+  const aliceNotes = await alice.authorized('/notifications');
+  const bobNotes = await bob.authorized('/notifications');
+  check(
+    'Notifications: Alice "transfer_sent" to Bob M., Bob "transfer_received" from Alice R.',
+    aliceNotes.data[0]?.type === 'transfer_sent' &&
+      aliceNotes.data[0].counterpartyName === 'Bob M.' &&
+      bobNotes.data[0]?.type === 'transfer_received' &&
+      bobNotes.data[0].counterpartyName === 'Alice R.' &&
+      bobNotes.meta.unreadCount === 1,
+  );
+  await bob.authorized(`/notifications/${bobNotes.data[0].id}/read`, { method: 'POST' });
+  check(
+    'Notification marked read',
+    (await bob.authorized('/notifications')).meta.unreadCount === 0,
+  );
+  await expectError(
+    'Customer cannot mark another customer’s notification read',
+    alice.authorized(`/notifications/${bobNotes.data[0].id}/read`, { method: 'POST' }),
+    'NOT_FOUND',
+  );
+  await expectError(
+    'Customer cannot see risk flags',
+    alice.authorized('/admin/risk-flags'),
+    'FORBIDDEN',
+  );
 
   // ------------------------------------------------------------------ edge cases
   process.stdout.write('\nEdge cases\n');
@@ -424,6 +449,28 @@ async function main() {
   check(
     'Monitor transactions shows the transfer with both parties',
     seen?.from.ownerName === 'Alice Rao' && seen?.to.ownerName === 'Bob Mehta',
+  );
+  check(
+    'Transfer to a payee added minutes earlier carries a NEW_PAYEE risk flag (not blocked)',
+    seen?.risk?.codes.includes('NEW_PAYEE') && seen.risk.status === 'open',
+    seen?.risk ? `${seen.risk.level} ${seen.risk.codes.join(',')}` : 'no flag',
+  );
+  const openFlags = await admin.authorized('/admin/risk-flags?status=open');
+  const aliceFlag = openFlags.data.find((f) => f.journalId === transfer.data.id);
+  await admin.authorized(
+    `/admin/risk-flags/${aliceFlag.id}/review`,
+    post({ note: 'Journey check' }),
+  );
+  check(
+    'Admin reviews the flag (audited); reviewing twice is a conflict',
+    (await admin.authorized('/admin/risk-flags?status=reviewed')).data.some(
+      (f) => f.id === aliceFlag.id,
+    ),
+  );
+  await expectError(
+    'Second review of the same flag → CONFLICT',
+    admin.authorized(`/admin/risk-flags/${aliceFlag.id}/review`, post({})),
+    'CONFLICT',
   );
   check(
     'Reconciliation: ledger balanced, Σ balances ₹0.00',

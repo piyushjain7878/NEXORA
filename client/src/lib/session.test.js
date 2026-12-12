@@ -71,6 +71,26 @@ describe('session manager', () => {
     assert.equal(refreshes, 1);
   });
 
+  it('a wrong password at step-up is reported once and keeps the session (regression D1)', async () => {
+    // 401 INVALID_CREDENTIALS is an answer about the password, not about the token: it must not
+    // trigger refresh-and-retry (which resent the password and then ended the session).
+    let stepUps = 0;
+    const api = fakeApi({
+      '/auth/refresh': async () => ({ data: token(1) }),
+      '/auth/me': async () => ({ data: ME }),
+      '/auth/step-up': async () => {
+        stepUps += 1;
+        throw apiError(401, 'INVALID_CREDENTIALS');
+      },
+    });
+    const session = manager(api.request);
+    await session.restore();
+    await assert.rejects(session.stepUp('wrong'), { code: 'INVALID_CREDENTIALS' });
+    assert.equal(stepUps, 1, 'the password must be sent once');
+    assert.equal(api.calls.filter((c) => c.path === '/auth/refresh').length, 1);
+    assert.equal(session.getState().status, 'authenticated');
+  });
+
   it('serialises refreshes through a Web Lock when available', async () => {
     const lockNames = [];
     const locks = { request: async (name, fn) => (lockNames.push(name), fn()) };

@@ -23,6 +23,7 @@
     "test": "npm test -w server && npm test -w client",
     "test:client": "npm test -w client",
     "verify:journeys": "npm run verify:journeys -w client",
+    "verify:browser": "npm run verify:browser -w client",
     "test:qa": "npm run test:qa -w server",
     "build": "npm run build -w client",
     "db:check": "npm run db:check -w server",

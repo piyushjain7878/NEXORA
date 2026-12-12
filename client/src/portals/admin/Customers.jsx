@@ -228,7 +228,11 @@ export function CustomersPage() {
       />
       <Card>
         <CardHeader
-          title={`${customers.meta?.totalItems ?? '…'} customers`}
+          title={
+            customers.meta
+              ? `${customers.meta.totalItems} customer${customers.meta.totalItems === 1 ? '' : 's'}`
+              : 'Customers'
+          }
           actions={
             <form
               className="flex gap-2"

@@ -1,6 +1,6 @@
 // Transaction monitoring (GET /admin/transactions) with compensating reversals.
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useSession } from '../../auth/SessionProvider.jsx';
 import { useApiResource } from '../../auth/useApi.js';
 import {
@@ -24,6 +24,7 @@ import {
   typeLabel,
 } from '../../lib/format.js';
 import { formatPaise } from '../../lib/money.js';
+import { RISK_TONE } from './RiskFlags.jsx';
 import { StepUpDialog } from './StepUpDialog.jsx';
 
 const REVERSIBLE = new Set(['opening_credit', 'deposit', 'transfer']);
@@ -32,8 +33,10 @@ function Party({ party }) {
   if (!party) return <span className="text-ink-muted">—</span>;
   return (
     <span>
-      <span className="block font-medium text-ink">{party.ownerName ?? 'Unknown'}</span>
-      <span className="font-mono text-xs text-ink-muted">
+      <span className="block font-medium whitespace-nowrap text-ink">
+        {party.ownerName ?? 'Unknown'}
+      </span>
+      <span className="font-mono text-xs whitespace-nowrap text-ink-muted">
         {party.kind === 'system' ? 'system account' : groupAccountNumber(party.accountNumber)}
       </span>
     </span>
@@ -155,9 +158,8 @@ export function TransactionsMonitorPage() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] text-sm">
               <thead>
-                <tr className="border-b border-line text-left text-xs font-semibold tracking-wide text-ink-muted uppercase">
-                  <th className="px-5 py-3">Posted</th>
-                  <th className="px-5 py-3">Reference</th>
+                <tr className="border-b border-line text-left text-xs font-semibold tracking-wide whitespace-nowrap text-ink-muted uppercase">
+                  <th className="px-5 py-3">Reference · posted</th>
                   <th className="px-5 py-3">From (debit)</th>
                   <th className="px-5 py-3">To (credit)</th>
                   <th className="px-5 py-3 text-right">Amount</th>
@@ -168,11 +170,11 @@ export function TransactionsMonitorPage() {
               <tbody className={txns.loading ? 'opacity-60' : ''}>
                 {list.map((t) => (
                   <tr key={t.id} className="border-b border-line/70 align-top last:border-0">
-                    <td className="px-5 py-3 whitespace-nowrap text-ink-muted">
-                      {formatDateTime(t.postedAt)}
-                    </td>
                     <td className="px-5 py-3">
                       <span className="font-mono text-xs">{t.reference}</span>
+                      <span className="block text-xs whitespace-nowrap text-ink-muted">
+                        {formatDateTime(t.postedAt)}
+                      </span>
                       <span className="mt-1 block">
                         <Badge
                           tone={
@@ -208,6 +210,18 @@ export function TransactionsMonitorPage() {
                         <Badge>Compensating entry</Badge>
                       ) : (
                         <Badge tone="positive">Posted</Badge>
+                      )}
+                      {t.risk && (
+                        <Link
+                          to={`/admin/risk-flags?status=${t.risk.status}`}
+                          title={t.risk.codes.join(', ')}
+                          className="mt-1 block no-underline"
+                        >
+                          <Badge tone={RISK_TONE[t.risk.level]}>
+                            Risk {t.risk.level}
+                            {t.risk.status === 'reviewed' ? ' · reviewed' : ''}
+                          </Badge>
+                        </Link>
                       )}
                     </td>
                     <td className="px-5 py-3 text-right">

@@ -130,29 +130,46 @@ both the root logger and pino-http, because pino-http otherwise replaces the err
 
 ```
 client/src/
-├── main.jsx                 React root
-├── App.jsx                  router: /, /app/* (lazy), /admin/* (lazy), 404
-├── index.css                Tailwind v4 theme tokens
-├── lib/api.js               envelope-aware fetch client, ApiError
-├── components/              Wordmark, HealthStatus, SimulationNotice, PortalShell
-├── pages/                   Landing, NotFound
+├── main.jsx, App.jsx        router: /, /login, /register, /app/* and /admin/* (lazy, behind
+│                            a role guard), 404; everything inside <SessionProvider>
+├── lib/
+│   ├── api.js               envelope-aware fetch client, ApiError (code, details, Retry-After)
+│   ├── session.js           session manager: in-memory access token, cookie refresh
+│   │                        (single-flight + Web Lock + one 409 retry), lock/unlock, step-up,
+│   │                        logout, cross-tab BroadcastChannel; framework-free and unit-tested
+│   ├── money.js             rupee text → integer paise (BigInt parse), INR formatting
+│   └── format.js            dates, account numbers, idempotency keys
+├── auth/                    SessionProvider (15-minute inactivity lock), RequireRole guard,
+│                            LockScreen, data hooks (useApiResource, useMutation)
+├── components/              UI kit (ui.jsx), AppShell (sidebar / mobile drawer)
+├── pages/                   Landing, sign-in/registration, security settings, 404
 └── portals/
-    ├── customer/            customer banking portal (screens in Batch 7)
-    └── admin/               operations console (screens in Batch 8)
+    ├── customer/            dashboard, accounts + statements, transfer, payees, history,
+    │                        notifications
+    └── admin/               overview, customers, transaction monitor, risk flags,
+                             reconciliation, security events, step-up dialog
 ```
 
-- **Two workspaces, one app.** The customer portal and the operations console are separate route
-  trees, each lazy-loaded into its own bundle, sharing one design system. Access control is
-  enforced by the API (Batch 1), never by hiding routes.
-- **One origin in development.** Vite proxies `/api` to the API server, so the browser sees one
-  origin and cookies stay first-party.
+- **Two workspaces, one app.** Each portal is its own lazy bundle, loaded only after the role
+  guard passes: a customer never downloads the operations console (verified in the browser
+  check). The guard is for experience only; the API enforces every permission itself.
+- **Tokens.** The access token lives in a JavaScript closure in `session.js` and is never written
+  to any storage; the refresh token is an HttpOnly cookie the page cannot read. A reload restores
+  the session through the cookie.
+- **One origin in development.** Vite proxies `/api` to the API server (`vite` and `vite
+preview`), so the browser sees one origin and cookies stay first-party.
+- **Money in the browser** is entered as text, parsed to integer paise without floating point and
+  sent as an integer; every displayed amount is formatted from paise.
 
-## Real-time and background work (planned)
+## Notifications and risk flags (added 2026-12-13)
 
-- Socket.IO for notifications (Batch 6), authenticated at handshake, one room per user, events
-  emitted only after the transaction commits.
+- Written by the transfer, deposit and reversal services **inside the money transaction**, so
+  they are exactly-once and roll back with it (`modules/notifications/`, `modules/risk/`).
+- Risk rules are a pure function (`risk.rules.js`); flags inform staff and never block.
+- Notifications are delivered by polling (30 s while the tab is visible). A push channel
+  (Socket.IO) was planned but is not built; see [`limitations.md`](limitations.md).
 - Redis/BullMQ are not used. They become justified only with multiple API instances (shared rate
-  limits) or long-running jobs; see [`limitations.md`](limitations.md).
+  limits) or long-running jobs.
 
 ## Decision records
 

@@ -57,6 +57,26 @@ Beneficiary: `{id, nickname, accountNumberMasked, payeeName, accountStatus: "act
 Transfer refusals: `422 INSUFFICIENT_FUNDS`; `422 UNPROCESSABLE` for an inactive source or payee
 account; `404` for an account or beneficiary that is not the caller's.
 
+### Notifications (added 2026-12-13)
+
+Permission `notification:read:own` (CUSTOMER). Every call acts on the caller's own notifications
+only; another customer's notification ID answers `404`.
+
+| Method and path                                | Result                                                                       |
+| ---------------------------------------------- | ---------------------------------------------------------------------------- |
+| `GET /notifications?page&pageSize&unread=true` | `200` newest first; `meta` adds `unreadCount` (all unread, whatever filter). |
+| `POST /notifications/:notificationId/read`     | `204`, idempotent.                                                           |
+| `POST /notifications/read-all`                 | `204`.                                                                       |
+
+Notification: `{id, type, accountId, accountNumberMasked, reference, amountPaise,
+counterpartyName, read, createdAt}`. `type` is one of `transfer_sent`, `transfer_received`,
+`own_transfer`, `deposit_received`, `transaction_reversed`, `account_frozen`, `account_unfrozen`.
+The server stores facts only; the client words them. Money notifications are written in the same
+transaction as their journal, so they exist exactly once and never for a refused or replayed
+request. Freeze/unfreeze notifications are written after the status change (not transactional),
+and only when the status actually changed. Delivery is by polling (the client checks every 30 s
+while visible); there is no push channel.
+
 ## Admin endpoints
 
 | Method and path                                                          | Permission                     | Result                                                                                                                                                      |
@@ -68,8 +88,33 @@ account; `404` for an account or beneficiary that is not the caller's.
 | `POST /admin/accounts/:accountId/deposits` `{amountPaise, note?}` + key  | `ledger:post:any` + step-up    | `201`; simulated deposit from the funding account; event `admin_deposit`.                                                                                   |
 | `POST /admin/transactions/:journalId/reversal` `{reason}` + key          | `ledger:reverse:any` + step-up | `201`; compensating journal. `409` if already reversed, `422` for a reversal of a reversal or if the payee no longer has the funds. Event `admin_reversal`. |
 
+| `GET /admin/risk-flags?page&pageSize&status&level` | `ledger:read:any` | Flags, newest first, with customer and account; `meta` adds `openCount`. `status` = `open`\|`reviewed`, `level` = `low`\|`medium`\|`high`. |
+| `POST /admin/risk-flags/:flagId/review` `{note?}` | `account:manage:any` | `200 {id, status: "reviewed", reviewedAt}`; `409` if already reviewed. Event `risk_flag_reviewed`. No step-up: it moves no money and changes no access. |
+
 Step-up is checked after validation and after the idempotency check, and is consumed once per
 executed operation; a replay does not need a new grant.
+
+Each `GET /admin/transactions` item also carries `risk`: `null`, or `{id, level, score, status,
+codes}` when the journal has a risk flag.
+
+## Risk flags (added 2026-12-13)
+
+Every transfer is assessed inside its own transaction against four explainable rules. A match
+**flags** the transfer for staff review; it never blocks, delays or changes it, and customers do
+not see flags. All arithmetic is in integer paise.
+
+| Reason code       | Rule                                                                    | Weight |
+| ----------------- | ----------------------------------------------------------------------- | ------ |
+| `HIGH_VALUE`      | amount ≥ ₹50,000                                                        | 40     |
+| `NEW_PAYEE`       | paid to a beneficiary saved less than 24 hours earlier                  | 25     |
+| `DRAINS_BALANCE`  | amount ≥ 90% of the balance before the transfer (amounts ≥ ₹1,000 only) | 20     |
+| `RAPID_TRANSFERS` | 3 or more transfers out of the same account within 10 minutes           | 30     |
+
+Score = sum of the matched weights; level `high` ≥ 60, `medium` ≥ 30, otherwise `low`. One flag
+per transfer at most (unique on the journal), written in the transfer's transaction: a refused
+or rolled-back transfer has no flag and a replay adds none. Flag: `{id, journalId, reference,
+amountPaise, score, level, reasons: [{code, message}], status, account: {id, accountNumber},
+customer: {id, fullName, email}, reviewedAt, reviewNote, createdAt}`.
 
 ## Ledger model
 

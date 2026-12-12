@@ -15,12 +15,13 @@ updated whenever a batch lands.
 
 ## Current state (Batch 1 in progress, updated 2026-12-13)
 
-- **Web portals verified at the API level, not by clicking through a browser.** The customer and
-  operations portals are built and wired to the real API. The journeys were executed end to end by
-  `npm run verify:journeys`, which drives the client's own API, session and money modules against
-  the running stack through the Vite proxy. React rendering, the 15-minute inactivity lock (a
-  browser timer), the mobile layout and Web Locks across real tabs have **not** been checked in a
-  browser. The client has unit tests (money, session manager) but no component or browser tests.
+- **Browser verification is automated, in one browser.** `npm run verify:browser` drives the real
+  client in headless Google Chrome (desktop 1366×900 and mobile 390×844) and checks rendering,
+  the console, both journeys, the lock screen, a 15-minute inactivity lock on a test-only clock,
+  multi-tab refresh and sign-out. It has not been run in Firefox or Safari, on a physical phone,
+  or with a screen reader, and it does not measure accessibility or performance.
+- **The real 15-minute timer has not been waited out in real time**; the browser check advances
+  a test-only clock inside the page instead.
 - **Missing endpoints the client works around, and does not invent:**
   - No server-side filters on account statements (type, direction, date): history offers an
     account selector and pagination only.
@@ -33,7 +34,16 @@ updated whenever a batch lands.
 - **The dashboard's recent activity is assembled in the browser** from page 1 of each account's
   statement, because there is no cross-account activity endpoint.
 - **Admin dashboard counts come from `meta.totalItems`** of the list endpoints; there is no metrics
-  endpoint yet (Sprint D).
+  endpoint.
+- **Risk rules are simple and fixed.** Four rules with fixed thresholds (see
+  [`api/banking.md`](api/banking.md#risk-flags-added-2026-12-13)); no device, location or
+  behavioural signals, no machine learning, no per-customer limits. Flags never block a transfer.
+- **Notifications are polled, not pushed** (every 30 s while the tab is visible). There is no
+  Socket.IO channel, no email or SMS, and freeze/unfreeze notifications are written after the
+  status change rather than in a transaction.
+- **Registration limit affects demos.** The API accepts 10 registrations per IP per rolling hour
+  (contract rule). Repeated demo runs from one machine hit it; restart `npm run demo` (fresh
+  in-memory database) to reset it.
 - **Financial core tested only by developer tests.** No independent QA scenarios exist yet for
   accounts, transfers or beneficiaries. Transactions are proven on the local in-memory replica
   set; `npm run db:check` against Atlas has not been run (ADR 0002 requires the owner's
@@ -43,9 +53,9 @@ updated whenever a batch lands.
 - **Ledger immutability is enforced in the application only**, like the audit log: the Mongoose
   models refuse updates and deletes, but a database user with write access could bypass them.
 - **Beneficiary lookup confirms that an account number exists** and shows a short payee name.
-  Account numbers are 12 random digits and there is no per-user lookup limit yet (Sprint D).
-- **No transfer limits beyond ₹10,00,000 per transfer**, and no step-up for customer transfers;
-  daily limits and risk rules are Sprint D.
+  Account numbers are 12 random digits and there is no per-user lookup limit (not built).
+- **No transfer limits beyond ₹10,00,000 per transfer**, no daily limits and no step-up for
+  customer transfers (not built). Risk rules flag transfers for review but never block them.
 - **Reversal needs the payee's funds.** A reversal never overdraws; if the payee has spent the
   money it is refused, and a frozen payee account must be unfrozen first.
 - **The coarse auth rate limiter is in memory, per process.** With several API instances, each

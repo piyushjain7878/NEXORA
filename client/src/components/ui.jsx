@@ -208,7 +208,8 @@ export function errorMessage(error) {
     return 'Could not reach NEXORA. Check your connection and try again.';
   }
   if (error.code === 'RATE_LIMITED' && error.retryAfterSeconds) {
-    return `${error.message} Try again in ${error.retryAfterSeconds} s.`;
+    const s = error.retryAfterSeconds;
+    return `${error.message} Try again in ${s < 120 ? `${s} s` : `${Math.ceil(s / 60)} min`}.`;
   }
   return error.message || 'Something went wrong.';
 }

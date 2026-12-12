@@ -82,9 +82,12 @@ Batch 1 is delivered in small reviewed steps, each its own commit.
   payees, transfers with per-attempt idempotency keys, history and security settings; operations
   overview, customers with freeze and deposit, transaction monitor with reversal, reconciliation
   and the security-event log, with step-up for protected actions. Verified by
-  `npm run verify:journeys` (49 checks); not yet checked in a browser.
-- **Next:**
-  - Sprint D: risk rules and flags, in-app notifications, operations metrics.
+  `npm run verify:journeys` and, from 2026-12-13, in headless Chrome by `npm run verify:browser`.
+- **Done, final hardening (2026-12-13):** browser verification, security and configuration
+  review, a client defect fix (step-up wrong password), basic transfer risk flags with reason
+  codes and a staff review queue, and in-app customer notifications.
+- **Not built:** MFA, a push channel for notifications, operations metrics endpoint, transfer
+  limits beyond the per-transfer maximum (see [`limitations.md`](limitations.md)).
 
 ## Cut-lines
 

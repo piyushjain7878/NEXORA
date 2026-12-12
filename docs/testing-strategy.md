@@ -121,6 +121,21 @@ From Batch 1 each batch's QA scenarios are expected to cover:
   idempotency keys.
 - **Regression:** every fixed defect gets a scenario that would have caught it.
 
+## Client and end-to-end checks (added 2026-12-13)
+
+- **Client unit tests** (`npm run test:client`, `node:test`, part of `npm test`): money parsing and
+  formatting, and the session manager against a scripted fake API (refresh single-flight, Web
+  Lock, 409 retry, lock/unlock, revocation, step-up wrong password, no browser storage).
+- **Journey check** (`npm run verify:journeys`): the client's own API, session and money modules
+  against a running demo stack through the Vite proxy (customer and admin journeys, edge cases,
+  notifications, risk flags).
+- **Browser check** (`npm run verify:browser`): headless Google Chrome over the DevTools protocol,
+  no extra dependency; renders the production build or the dev server, clicks and types like a
+  user, records console errors and API statuses, and saves the screenshots in
+  `docs/screenshots/`.
+- These are developer checks written by the same agent that wrote the client; they are not
+  independent QA.
+
 ## Running
 
 From the repository root:
