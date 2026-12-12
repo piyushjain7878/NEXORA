@@ -112,6 +112,7 @@ export function createApp({
   api.use('/accounts', banking.accountRouter);
   api.use('/transfers', banking.transferRouter);
   api.use('/beneficiaries', banking.beneficiaryRouter);
+  api.use('/notifications', banking.notificationRouter);
   api.use('/admin', banking.adminRouter);
   extendRoutes?.(api);
   app.use(API_PREFIX, api);

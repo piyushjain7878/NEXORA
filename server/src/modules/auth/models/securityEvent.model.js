@@ -33,6 +33,7 @@ export const SECURITY_EVENT_TYPES = Object.freeze([
   'account_status_changed',
   'admin_deposit',
   'admin_reversal',
+  'risk_flag_reviewed',
 ]);
 
 export const EVENT_OUTCOMES = Object.freeze(['success', 'failure', 'blocked']);

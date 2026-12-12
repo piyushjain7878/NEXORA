@@ -4,6 +4,8 @@
 import { Beneficiary } from '../beneficiaries/beneficiary.model.js';
 import { IdempotencyKey } from '../idempotency/idempotencyKey.model.js';
 import { Journal, LedgerEntry } from '../ledger/ledger.models.js';
+import { Notification } from '../notifications/notification.model.js';
+import { RiskFlag } from '../risk/riskFlag.model.js';
 import { Account } from './account.model.js';
 
 export const BANKING_MODELS = Object.freeze([
@@ -12,6 +14,8 @@ export const BANKING_MODELS = Object.freeze([
   LedgerEntry,
   Beneficiary,
   IdempotencyKey,
+  RiskFlag,
+  Notification,
 ]);
 
 export async function ensureBankingIndexes() {

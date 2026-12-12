@@ -14,6 +14,7 @@ export const BANKING_PERMISSIONS = Object.freeze({
   ACCOUNT_READ_OWN: 'account:read:own',
   TRANSFER_CREATE_OWN: 'transfer:create:own',
   BENEFICIARY_MANAGE_OWN: 'beneficiary:manage:own',
+  NOTIFICATION_READ_OWN: 'notification:read:own',
   LEDGER_READ_ANY: 'ledger:read:any',
   ACCOUNT_MANAGE_ANY: 'account:manage:any',
   LEDGER_POST_ANY: 'ledger:post:any',
@@ -27,6 +28,7 @@ const MATRIX = Object.freeze(
       BANKING_PERMISSIONS.ACCOUNT_READ_OWN,
       BANKING_PERMISSIONS.TRANSFER_CREATE_OWN,
       BANKING_PERMISSIONS.BENEFICIARY_MANAGE_OWN,
+      BANKING_PERMISSIONS.NOTIFICATION_READ_OWN,
     ]),
     [ROLES.ADMIN]: Object.freeze([
       BANKING_PERMISSIONS.LEDGER_READ_ANY,

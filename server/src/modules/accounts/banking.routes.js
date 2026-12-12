@@ -5,15 +5,18 @@
 //   /accounts         POST open · GET list · GET /:accountId · GET /:accountId/transactions
 //   /transfers        POST (Idempotency-Key required)
 //   /beneficiaries    POST · GET · PATCH /:beneficiaryId · DELETE /:beneficiaryId
+//   /notifications    GET · POST /read-all · POST /:notificationId/read
 //   /admin/customers, /admin/transactions, /admin/ledger/reconciliation,
 //   /admin/accounts/:accountId/status, /admin/accounts/:accountId/deposits,
-//   /admin/transactions/:journalId/reversal
+//   /admin/transactions/:journalId/reversal, /admin/risk-flags, /admin/risk-flags/:flagId/review
 import { Router } from 'express';
 import { created, ok } from '../../lib/response.js';
 import { validate } from '../../middleware/validate.js';
 import { authenticateBearer, authorize } from '../auth/auth.middleware.js';
 import { hasPermission, PERMISSIONS } from '../auth/permissions.js';
 import { createBeneficiariesService } from '../beneficiaries/beneficiaries.service.js';
+import { createNotificationsService } from '../notifications/notifications.service.js';
+import { createRiskService } from '../risk/risk.service.js';
 import { readIdempotencyKey, sendIdempotent } from '../idempotency/idempotency.js';
 import { createTransfersService } from '../transfers/transfers.service.js';
 import { createAccountsService } from './accounts.service.js';
@@ -28,8 +31,13 @@ import {
   depositSchema,
   historyQuerySchema,
   journalParamsSchema,
+  notificationParamsSchema,
+  notificationsQuerySchema,
   openAccountSchema,
   reversalSchema,
+  riskFlagParamsSchema,
+  riskFlagsQuerySchema,
+  riskReviewSchema,
   transactionsQuerySchema,
   transferSchema,
   updateBeneficiarySchema,
@@ -48,6 +56,8 @@ export function bankingRoutes(ctx, authService, bankingConfig) {
   const transfers = createTransfersService({ clock });
   const beneficiaries = createBeneficiariesService({ clock });
   const admin = createAdminBankingService(ctx);
+  const notifications = createNotificationsService({ clock });
+  const risk = createRiskService(ctx);
 
   const bearer = authenticateBearer(ctx, authService);
   const can = (permission) => authorize(ctx, permission, hasBankingPermission);
@@ -134,8 +144,47 @@ export function bankingRoutes(ctx, authService, bankingConfig) {
     },
   );
 
+  // ----- customer: notifications -----
+  const notificationRouter = Router();
+  notificationRouter.use(bearer, can(P.NOTIFICATION_READ_OWN));
+  notificationRouter.get('/', validate({ query: notificationsQuerySchema }), async (req, res) => {
+    const { items, meta } = await notifications.list(req.auth.user, req.validated.query);
+    ok(res, items, { meta });
+  });
+  notificationRouter.post('/read-all', async (req, res) => {
+    await notifications.markAllRead(req.auth.user);
+    noContent(res);
+  });
+  notificationRouter.post(
+    '/:notificationId/read',
+    validate({ params: notificationParamsSchema }),
+    async (req, res) => {
+      await notifications.markRead(req.auth.user, req.validated.params.notificationId);
+      noContent(res);
+    },
+  );
+
   // ----- admin -----
   const adminRouter = Router();
+  adminRouter.get(
+    '/risk-flags',
+    bearer,
+    can(P.LEDGER_READ_ANY),
+    validate({ query: riskFlagsQuerySchema }),
+    async (req, res) => {
+      const { items, meta } = await risk.listFlags(req.validated.query);
+      ok(res, items, { meta });
+    },
+  );
+  adminRouter.post(
+    '/risk-flags/:flagId/review',
+    bearer,
+    can(P.ACCOUNT_MANAGE_ANY),
+    validate({ params: riskFlagParamsSchema, body: riskReviewSchema }),
+    async (req, res) => {
+      ok(res, await risk.review(req.auth, req.validated.params.flagId, req.validated.body, req));
+    },
+  );
   adminRouter.get(
     '/customers',
     bearer,
@@ -203,5 +252,5 @@ export function bankingRoutes(ctx, authService, bankingConfig) {
     },
   );
 
-  return { accountRouter, transferRouter, beneficiaryRouter, adminRouter };
+  return { accountRouter, transferRouter, beneficiaryRouter, notificationRouter, adminRouter };
 }

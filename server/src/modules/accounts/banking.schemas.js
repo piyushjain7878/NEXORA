@@ -98,3 +98,24 @@ export const journalParamsSchema = z.strictObject({ journalId: objectId });
 export const reversalSchema = z.strictObject({
   reason: plainText(140).pipe(z.string().min(1, 'A reason is required')),
 });
+
+// ----- notifications (customer) and risk flags (admin) -----
+export const notificationsQuerySchema = z.strictObject({
+  ...pageQuery,
+  unread: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
+});
+
+export const notificationParamsSchema = z.strictObject({ notificationId: objectId });
+
+export const riskFlagsQuerySchema = z.strictObject({
+  ...pageQuery,
+  status: z.enum(['open', 'reviewed']).optional(),
+  level: z.enum(['low', 'medium', 'high']).optional(),
+});
+
+export const riskFlagParamsSchema = z.strictObject({ flagId: objectId });
+
+export const riskReviewSchema = z.strictObject({ note: plainText(200).optional() });

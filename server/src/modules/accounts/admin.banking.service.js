@@ -7,6 +7,8 @@ import { ROLES } from '../auth/roles.js';
 import { User } from '../auth/models/index.js';
 import { consumeStepUp } from '../auth/session.rules.js';
 import { requestFingerprint, runIdempotent } from '../idempotency/idempotency.js';
+import { notifyAccountOwners } from '../notifications/notifications.service.js';
+import { riskByJournal } from '../risk/risk.service.js';
 import { Journal } from '../ledger/ledger.models.js';
 import {
   ensureSystemAccount,
@@ -115,6 +117,7 @@ export function createAdminBankingService(ctx) {
       .select('reversalOfJournalId reference')
       .lean();
     const reversedBy = new Map(reversals.map((r) => [String(r.reversalOfJournalId), r.reference]));
+    const risk = await riskByJournal(journals.map((j) => j._id));
     const items = journals.map((j) => ({
       id: String(j._id),
       reference: j.reference,
@@ -127,6 +130,7 @@ export function createAdminBankingService(ctx) {
       initiatedByUserId: j.initiatedByUserId ? String(j.initiatedByUserId) : null,
       reversalOf: j.reversalOfJournalId ? String(j.reversalOfJournalId) : null,
       reversedBy: reversedBy.get(String(j._id)) ?? null,
+      risk: risk.get(String(j._id)) ?? null,
       postedAt: new Date(j.postedAt).toISOString(),
     }));
     return { items, meta: pageMeta(page, pageSize, totalItems) };
@@ -150,6 +154,11 @@ export function createAdminBankingService(ctx) {
       req,
       details: { accountId: String(account._id), from: account.status, to: status },
     });
+    if (account.status !== status) {
+      await notifyAccountOwners(null, { clock }, [
+        { account, type: status === 'frozen' ? 'account_frozen' : 'account_unfrozen' },
+      ]);
+    }
     return { id: String(account._id), status };
   }
 
@@ -177,6 +186,15 @@ export function createAdminBankingService(ctx) {
           description: body.note ?? 'Simulated deposit',
           initiatedByUserId: auth.user._id,
         });
+        const target = await Account.findById(oid(accountId)).session(dbSession).lean();
+        await notifyAccountOwners(dbSession, { clock }, [
+          {
+            account: target,
+            type: 'deposit_received',
+            journal,
+            counterpartyName: SYSTEM_DISPLAY_NAME,
+          },
+        ]);
         return {
           status: 201,
           body: {
@@ -244,6 +262,20 @@ export function createAdminBankingService(ctx) {
           }
           throw err;
         }
+        const parties = await Account.find({
+          _id: inList([original.fromAccountId, original.toAccountId]),
+        })
+          .session(dbSession)
+          .lean();
+        await notifyAccountOwners(
+          dbSession,
+          { clock },
+          parties.map((account) => ({
+            account,
+            type: 'transaction_reversed',
+            journal: posted.journal,
+          })),
+        );
         return {
           status: 201,
           body: {
