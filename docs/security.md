@@ -228,9 +228,11 @@ implemented and tested.
   the user out. That doubled the server's failure count (the session was revoked after the third
   mistake instead of the fifth). Now only token/session 401s are retried; a regression test
   covers it.
-- **Demo credentials.** `npm run demo` creates its administrator from `DEMO_ADMIN_EMAIL` /
-  `DEMO_ADMIN_PASSWORD` (or a random password printed once) in an in-memory database. No demo
-  password exists in the code, the client bundle or the documentation.
+- **Demo credentials.** `npm run demo` runs strictly against an ephemeral in-memory database
+  (never Atlas or `server/.env`) and bootstraps one demo admin (`DEMO_ADMIN_EMAIL` /
+  `DEMO_ADMIN_PASSWORD`, defaulting to `admin@nexora.test` / `frigacloudnexus12345` for local
+  evaluation). No demo credentials exist in `server/src/`, the client bundle, or `seed:admin`
+  (which has no default credentials and requires interactive terminal input).
 
 ## Planned
 

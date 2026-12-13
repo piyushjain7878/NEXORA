@@ -6,7 +6,7 @@ About 12 minutes. Everything runs locally on an in-memory database; nothing touc
 
 ```bash
 npm install
-DEMO_ADMIN_EMAIL=ops@nexora.test DEMO_ADMIN_PASSWORD='<15+ character password>' npm run demo
+npm run demo                  # starts ephemeral in-memory demo API (admin@nexora.test / frigacloudnexus12345)
 npm run dev:client            # second terminal
 ```
 
@@ -67,7 +67,7 @@ movement is idempotent and atomic, and sessions are hardened against token theft
 ```bash
 npm test               # developer suites (server + client)
 npm run test:qa        # independent QA (one known harness teardown defect, see qa-results.md)
-DEMO_ADMIN_EMAIL=ops@nexora.test DEMO_ADMIN_PASSWORD='<same>' npm run verify:browser
+DEMO_ADMIN_EMAIL=admin@nexora.test DEMO_ADMIN_PASSWORD=frigacloudnexus12345 npm run verify:browser
 ```
 
 Close with the honest limits: simulation only, four simple risk rules, polled notifications, no

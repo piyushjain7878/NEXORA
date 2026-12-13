@@ -6,9 +6,9 @@
 // a real database:
 //   * MongoDB is a single-member in-memory replica set (transactions work); all data is lost on exit.
 //   * AUTH_SECRET is generated randomly in memory for this process only and never printed.
-//   * One ADMIN is bootstrapped through the real bootstrapAdmin(). Its email and password are
-//     printed once, because the database they belong to disappears when this process stops.
-//     Set DEMO_ADMIN_EMAIL / DEMO_ADMIN_PASSWORD to choose them.
+//   * One ADMIN is bootstrapped through the real bootstrapAdmin(). Its email and password default
+//     to admin@nexora.test / frigacloudnexus12345 for local evaluation and are printed once on
+//     startup; set DEMO_ADMIN_EMAIL / DEMO_ADMIN_PASSWORD to override them.
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
@@ -51,8 +51,7 @@ async function main() {
   await hasher.warmUp();
 
   const adminEmail = process.env.DEMO_ADMIN_EMAIL ?? 'admin@nexora.test';
-  const adminPassword =
-    process.env.DEMO_ADMIN_PASSWORD ?? `demo-${randomBytes(12).toString('base64url')}-ops`;
+  const adminPassword = process.env.DEMO_ADMIN_PASSWORD ?? 'frigacloudnexus12345';
   await bootstrapAdmin({
     email: adminEmail,
     fullName: 'Demo Operations Admin',
