@@ -214,3 +214,24 @@ Fields:
   owner.
 - **Independently verified:** _pending — to be completed by the project owner._
 - **Outcome:** local commits on `feature/phase-1-auth`, not pushed.
+
+## Activity 8 — Atlas re-check
+
+- **Date:** 2026-12-13
+- **Recorded first:** the owner pushed `feature/phase-1-auth` and merged it into `main` as pull
+  request #1 (15 commits, up to `bdb943c`).
+- **Asked:** run the read-only Atlas transaction capability check; then, with the owner's
+  approval and the database name kept as configured, the write proof and every local check.
+- **Claude Code contributed:** ran `npm run db:check` once the owner had configured
+  `server/.env` (Claude Code did not read, write or print that file). The first runs failed on a
+  missing `AUTH_SECRET`, then the Atlas IP allow-list, then the database user's password; the
+  owner fixed each. Result: connected, replica set, MongoDB 8.0, transactions supported, no data
+  written. `db:check:write` then passed: rollback observed, committed insert kept, aborted insert
+  absent, scratch collection dropped.
+- **Re-run locally on the same code:** lint, format:check and build pass; `npm test` 419/419
+  server and 18/18 client; `npm run test:qa` 120/120 tests with the known brute-force teardown
+  failure; `verify:journeys` 56/56; `verify:browser` 61/61 (its refreshed screenshots were
+  discarded in favour of the committed set).
+- **Not done:** `seed:admin` and the banking API have not been run against Atlas.
+- **Independently verified:** _pending — to be completed by the project owner._
+- **Outcome:** documentation update, one local commit, not pushed.

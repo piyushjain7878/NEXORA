@@ -46,8 +46,9 @@ updated whenever a batch lands.
   in-memory database) to reset it.
 - **Financial core tested only by developer tests.** No independent QA scenarios exist yet for
   accounts, transfers or beneficiaries. Transactions are proven on the local in-memory replica
-  set; `npm run db:check` against Atlas has not been run (ADR 0002 requires the owner's
-  confirmation, and it needs `AUTH_SECRET`).
+  set. Against Atlas, `db:check` and the `db:check:write` commit/rollback proof were re-run after
+  the banking code (2026-12-13: replica set, MongoDB 8.0, transactions supported, PASS), but the
+  banking API itself has not been exercised against Atlas.
 - **Banking permissions are not listed by `GET /auth/me`.** The Phase 1 contract fixes that list
   (QA-AUTH-RBAC-007); they live in a separate matrix until the contract and its QA are updated.
 - **Ledger immutability is enforced in the application only**, like the audit log: the Mongoose
