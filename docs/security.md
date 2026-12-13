@@ -62,23 +62,180 @@ work yet.
   no updates. _Tested._
 - Money is integer paise only, with overflow detection. _Tested._
 
+### Admin bootstrap and permission matrix (Batch 1.B, implemented 2026-12-12)
+
+These are implemented and covered by developer tests. No HTTP route uses them yet: they become
+reachable from Batch 1.C onward.
+
+- **No default or hardcoded admin.** The only way to create an ADMIN is `npm run seed:admin`
+  (`server/scripts/seed-admin.js`), which runs `bootstrapAdmin()`
+  (`server/src/modules/auth/admin-bootstrap.js`). The QA harness calls the same routine.
+- **Interactive only.** The command refuses to run without a terminal, so a password can never be
+  passed in arguments, environment variables or files. The password is read twice in raw mode with
+  no echo at all (not even asterisks). It is never printed or logged, and never placed in an error
+  message or audit event. Ctrl-C cancels cleanly and restores the terminal.
+- **Same policy as registration**, checked before any database access. A rejected password, email
+  or name writes nothing.
+- **Atomic and once only.** The ADMIN user, the Argon2id credential, the `system_bootstrap` marker
+  (`_id: "admin"`) and the `admin_bootstrap` audit event are written in one transaction.
+  - A failure in any of these writes rolls all of them back, so the one-time opportunity is still
+    available afterwards.
+  - Concurrent runs are settled by the marker's unique `_id`.
+  - An existing account with the same email is never promoted.
+- **A refused repeat is audited** as an `admin_bootstrap` event with outcome `blocked` and severity
+  `warning`. It stores no email, name or password.
+- **No `AUTH_SECRET` needed.** The audit service may now be created without an IP-hash key for
+  callers that have no request. Such a service refuses any event that carries a client IP, so an
+  IP is never stored unhashed or silently dropped.
+- **Deny-by-default permissions** (`server/src/modules/auth/permissions.js`):
+  - one frozen matrix for CUSTOMER and ADMIN, exactly as in contract section 6;
+  - unknown roles, unknown permissions, non-strings and prototype keys such as `__proto__` are
+    refused;
+  - `session:revoke:any` and `user:manage` are marked as needing a step-up.
+- **Public registration produces CUSTOMER only** (`PUBLIC_REGISTRATION_ROLE`).
+- **AUDITOR:** the reserved AUDITOR role is deliberately **not** in the matrix yet, so a user
+  holding it would get no permissions at all. This differs from the AUDITOR column of the contract
+  table, which describes the future role. Nothing can assign AUDITOR, so the difference cannot be
+  observed.
+
+## Phase 1 design: authentication and sessions (approved 2026-12-10, API implemented 2026-12-12)
+
+This phase covers OWASP API2 and ASVS V2, V3 and V4. The binding values and behaviour are in the
+contract [`api/auth.md`](api/auth.md). This section records **why** the design looks the way it
+does, and in particular where it deliberately differs from a literal reading of the brief. It
+describes a design, **not** implemented behaviour: each item moves to "In place" only once it is
+implemented and tested.
+
+**Decisions taken by the owner:**
+
+- Access JWT lasts 5 minutes and is held in memory only.
+- Refresh token: a 24-hour sliding idle limit and a 7-day absolute limit.
+- The frontend auto-locks after 15 minutes.
+- Login delays: 3 failures → 2 s, 4 → 5 s, 5 → 15 s, 6 → 30 s, 7 or more → 60 s. No permanent
+  lockout.
+- Passwords: 15–128 characters, no composition rules, an offline blocklist, never truncated.
+- Roles: CUSTOMER and ADMIN, plus a reserved AUDITOR role.
+- The first admin is created only through `seed:admin`.
+
+**Safer variants adopted during design review.** The owner reviewed and approved each one.
+
+- **The delay is a cooldown, not a held request.** An attempt that comes too early gets an
+  immediate `429` with `Retry-After`, before the password is checked. Holding sockets open for
+  60 s would let an attacker exhaust the server.
+- **Recognised-device key.** A signed device cookie bound to the user ID gives the account owner's
+  own devices a separate throttling key. An attacker who fails repeatedly against an email cannot
+  keep the owner locked out on devices they have used before. The user-ID binding stops an
+  attacker from using a device cookie from their own account to get a fresh key.
+- **Per-request session check.** Every bearer request re-reads the session and the user, so
+  revocation and role changes take effect immediately, not up to 5 minutes later. Roles always
+  come from the database, never from the token.
+- **The server enforces the auto-lock too.** The frontend timer alone could be bypassed by
+  reloading the page. The server locks a session after 15 minutes without recorded activity, and
+  unlocking needs the password.
+- **Refresh grace for concurrent tabs.** Tabs that refresh at the same moment would otherwise look
+  like token theft.
+  - Within `[rotatedAt, rotatedAt + 10 s)`, the just-replaced token may be presented any number of
+    times. Each presentation gets `409` with no tokens, no cookie change and no revocation.
+  - At 10 s or later, or for any older token, a presentation is reuse and revokes the whole
+    session family.
+  - No path ever returns a second valid successor token.
+  - Accepted trade-off: replay detection is less conclusive inside the window. See
+    [ADR 0006](adr/0006-refresh-concurrency-session-switching-step-up.md).
+- **An incoming refresh cookie is never proof of identity.** Logging in to a different account in
+  the same browser replaces the cookie and creates a fresh session. It never revokes the other
+  user's session ([ADR 0006](adr/0006-refresh-concurrency-session-switching-step-up.md)).
+- **Uniform registration response.** Without an email channel, "email already registered" would
+  reveal which accounts exist. Registration therefore always answers `202` with the same body.
+- **Shared throttle state in MongoDB.** Redis is not installed, and no local installs are allowed.
+  MongoDB is shared by every instance, so throttle counters there work across instances. A
+  `ThrottleStore` interface keeps Redis a drop-in later. The coarse per-IP flood limiter is in
+  memory and per process.
+
+**Other protections in the design:**
+
+- Argon2id (m = 19 MiB, t = 2, p = 1), with a concurrency limiter against CPU exhaustion.
+- A dummy hash for unknown emails, so timing does not reveal account existence.
+- Refresh tokens are stored only as SHA-256 hashes, with rotation inside a transaction
+  (compare-and-swap on the session generation).
+- CSRF defence on cookie endpoints: `SameSite=Strict`, an exact `Origin` match, and a custom
+  header that forces a preflight.
+- A new session ID on every login, so a session cannot be fixed in advance.
+- Strict schemas, which reject `role` at registration.
+- Permission-based authorization from a single role-to-permission matrix.
+- **Step-up verification.**
+  - A grant is valid for 300 s and is **single-use for every protected operation**.
+  - It is consumed only after authentication, the permission check and request validation have
+    passed ([ADR 0006](adr/0006-refresh-concurrency-session-switching-step-up.md)).
+  - The session is revoked after 5 failed step-up or unlock attempts.
+- An append-only security audit log that never stores secrets or raw IPs.
+
+**Limitations that remain after Phase 1** (see [`limitations.md`](limitations.md)):
+
+- Step-up is password-only until MFA in Batch 5.
+- There is no password reset, because there is no email channel.
+- There is no CAPTCHA.
+- IP-based limits depend on `TRUST_PROXY` being set correctly.
+- The audit log is append-only by application convention only.
+- The auto-lock relies on the client reporting activity.
+
+### Implementation notes (Sprint A, implemented 2026-12-12)
+
+- **Access tokens:** HS256 only, verified against the injected clock; the payload holds only the
+  user and session IDs. The role is always read from the database, so a role change takes effect
+  on the next request.
+- **Refresh tokens:** only a SHA-256 hash is stored. Rotation is a compare-and-swap on the
+  session's generation inside a MongoDB transaction, so concurrent refreshes give one `200` and
+  `409` for the rest; reuse outside the grace window revokes the session.
+- **Bearer and cookie are kept apart:** bearer endpoints never read the refresh cookie, and cookie
+  endpoints never accept a bearer token. Cookie endpoints require an allowed `Origin` **and**
+  `X-Nexora-Client: web`.
+- **Throttling** state is keyed by an HMAC of the email, device or IP, never stored in clear.
+  Concurrent login attempts on one key are admitted one at a time (a lease), so parallel requests
+  cannot check more passwords than the cooldown table allows. A developer test sends 12 parallel
+  wrong passwords and verifies exactly 3 are checked.
+- **Step-up grants** are spent with a single atomic update, so of two concurrent protected
+  requests at most one succeeds.
+- **Uniform failures:** an unknown email, a disabled account and a wrong password all cost one
+  Argon2 verification and return the same `401` without cookies. A duplicate registration is
+  hashed first and returns the same `202`.
+
+## Web client and end-to-end hardening (Sprint C, reviewed 2026-12-13)
+
+- **Token storage.** The access token (5 minutes) is held only in memory; the refresh token is an
+  HttpOnly, `SameSite=Strict` cookie scoped to `/api/v1/auth` (`Secure` in production; the
+  configuration refuses `COOKIE_SECURE=false` when `NODE_ENV=production`). A unit test scans the
+  client source for any use of `localStorage`, `sessionStorage`, `indexedDB` or
+  `document.cookie`, and the browser check confirms after sign-in that web storage holds no
+  token and `document.cookie` shows no auth cookie. (The production bundle contains the word
+  `sessionStorage` only inside react-router's own view-transition code, which stores no token.)
+- **Cookie endpoints and CSRF.** Refresh, logout, lock and unlock require an allowed `Origin`
+  and `X-Nexora-Client: web`. Probed live on 2026-12-13: a foreign Origin, a missing Origin and a
+  missing header are each refused with `403`; a CORS preflight from a foreign origin receives no
+  `Access-Control-Allow-Origin`.
+- **Refresh concurrency.** One refresh at a time per page (single-flight) and per browser (Web
+  Lock `nexora-refresh`); a `409 REFRESH_CONFLICT` is retried once. Verified in Chrome with three
+  tabs opened at once and with access tokens expiring in three tabs at once: every refresh `200`,
+  no reuse detected.
+- **Inactivity.** After 15 minutes without input in any tab the client locks every tab and calls
+  `POST /auth/lock`; the server applies its own idle rule as well. Verified in Chrome with a
+  test-only clock (activity in one tab keeps the others unlocked).
+- **Role isolation.** Customer routes, admin routes and their bundles are separated in the client;
+  the API refuses cross-role calls (`403`) and other customers' objects (`404`).
+- **Step-up.** Freeze/unfreeze, simulated deposit and reversal each require a fresh single-use
+  grant (developer tests for all three). Password change requires one too.
+- **Defect fixed (D1, 2026-12-13).** The client treated a `401 INVALID_CREDENTIALS` from step-up
+  like an expired token: it refreshed, sent the same wrong password a second time and then signed
+  the user out. That doubled the server's failure count (the session was revoked after the third
+  mistake instead of the fifth). Now only token/session 401s are retried; a regression test
+  covers it.
+- **Demo credentials.** `npm run demo` creates its administrator from `DEMO_ADMIN_EMAIL` /
+  `DEMO_ADMIN_PASSWORD` (or a random password printed once) in an in-memory database. No demo
+  password exists in the code, the client bundle or the documentation.
+
 ## Planned
 
-- **Batch 1: authentication and sessions (OWASP API2, ASVS V2/V3)**
-  - Argon2id password hashing; generic login errors that do not reveal whether an email exists.
-  - Short-lived access JWT (algorithm pinned) plus a rotating refresh token in an `httpOnly`,
-    `Secure`, `SameSite=Strict` cookie, stored only as a hash; reuse of an old refresh token
-    revokes the whole session family.
-  - Logout and logout-everywhere; session listing.
-  - Rate limiting per IP and per account, with lockout and backoff (brute force, and Argon2 CPU
-    cost as a denial-of-service lever).
-  - Role-based access control (customer, admin) enforced on the server for every route.
-  - Security audit log.
-- **Batch 2–3: object-level authorization (OWASP API1)**
-  - Every account, transaction and beneficiary lookup filtered by owner; other customers'
-    resources answer `NOT_FOUND`. Dedicated tests per endpoint.
-- **Batch 3: duplicate transactions**
-  - Mandatory `Idempotency-Key` on money movement.
+- **Done in Sprint B:** object-level authorization (owner-filtered lookups, `NOT_FOUND` for
+  other customers' resources) and mandatory `Idempotency-Key` on every money movement.
 - **Batch 5: multi-factor authentication**
   - TOTP enrolment, recovery codes, step-up verification for high-value transfers.
 - **Batch 6: real-time channel**

@@ -1,7 +1,8 @@
 # Independent QA
 
 This folder holds NEXORA's **independent** functional and domain tests. It is deliberately separate
-from the developer tests in `server/tests/`, which Code0 writes alongside the implementation.
+from the developer tests in `server/tests/`, which the AI coding agent doing the implementation
+(Code0, and from Batch 1.A Claude Code) writes alongside the code.
 
 Decision record: [ADR 0005](../../docs/adr/0005-independent-qa.md). Results log:
 [`docs/qa-results.md`](../../docs/qa-results.md).
@@ -13,7 +14,7 @@ assumptions rather than challenge them. Independent QA tests are designed from t
 and the published API contract only**, so a disagreement between the two shows up as a failing
 test instead of being silently baked into both.
 
-- **Developer tests** (`server/tests/`, `npm test`): written by Code0 with the implementation. They
+- **Developer tests** (`server/tests/`, `npm test`): written by the implementing agent. They
   prove plumbing and units behave as designed. They are _not_ independent evidence.
 - **Independent QA** (`server/qa/`, `npm run test:qa`): designed by the QA owner from requirements
   and contracts. Black-box functional, domain, negative, edge-case, security, concurrency and
@@ -21,17 +22,24 @@ test instead of being silently baked into both.
 
 ## Ownership rules
 
-1. **The QA owner is the project owner** (or a separate QA session they run). Code0 does not author
-   QA scenarios and does not decide what the expected results are.
+These rules bind **every AI coding agent** that works on the implementation: Code0, Claude Code,
+or any other. "The agent" below means whichever of them is doing the work.
+
+1. **The QA owner is the project owner** (or a separate QA session they run). The implementing
+   agent does not author QA scenarios and does not decide what the expected results are.
 2. **Expected results come from the requirements and the contract**, never from reading
    `server/src`.
-3. **Code0 never edits an expected result.** When a QA test fails, Code0 fixes the implementation.
-   If Code0 believes a scenario itself is wrong, it says so and waits; only the QA owner changes a
-   scenario, and that change is recorded in the spec's change log and in `docs/qa-results.md`.
+3. **The agent never edits an expected result, a QA test, or the support seams in a way that would
+   make a failing test pass.** When a QA test fails, the agent fixes the implementation. If it
+   believes a scenario itself is wrong, it says so and waits. Only the QA owner changes a scenario,
+   and that change is recorded in the spec's change log and in `docs/qa-results.md`, naming the
+   agent that applied it.
 4. **Failures are reported honestly.** Every QA run is appended to `docs/qa-results.md`, including
    failures, their root cause, the fix and the re-run. Entries are never deleted or rewritten.
-5. **If Code0 is asked to turn written scenarios into executable tests**, the expected values are
-   copied verbatim from the spec and the QA owner reviews that change before it counts.
+5. **If the agent is asked to turn written scenarios into executable tests**, the expected values
+   are copied verbatim from the spec and the QA owner reviews that change before it counts.
+6. **Wording fixes to a spec need the owner's direction too**, even when they leave behaviour
+   unchanged, and are logged the same way.
 
 ## Workflow for each batch
 
@@ -69,6 +77,20 @@ it('QA-ACC-001 rejects an unauthenticated balance request', async () => {
 - `qa.client()` returns a fresh HTTP client with its own cookie jar, like a separate browser.
 - `qa.reset()` empties the database between scenarios.
 - `qa.allowedOrigin` is the browser origin the application trusts, for CORS scenarios.
+- `qa.request()` is a plain HTTP client with no cookie jar, for hand-crafted `Cookie` headers.
+- `qa.clock.now()`, `qa.clock.set(x)` and `qa.clock.advance(ms)` control the application's clock,
+  so expiry, delay and lock rules can be tested without sleeping. `reset()` puts it back to
+  `startTime`.
+- `startQaApp({ trustProxy: 1 })` takes each request's client IP from `X-Forwarded-For`, to
+  simulate many clients. The production default `trustProxy: 0` ignores that header.
+- `startQaApp({ authRateLimitPerMinute })` sets the coarse per-IP limit on `/auth/*`. The default
+  is the production value, 60.
+- `qa.db.find(collection, filter)`, `findOne` and `count` give read-only access to the collections
+  named in the contract, for evidence.
+- `qa.bootstrapAdmin({ email, fullName, password })` runs the same routine as `npm run seed:admin`.
+
+These seams contain no expected results. They only make time, client identity and stored state
+observable or controllable.
 
 ### The import boundary
 
@@ -94,9 +116,12 @@ qa/
 ├── jest.qa.config.js    Jest configuration for the QA suite
 ├── support/http.js      starts the app in-process and provides HTTP clients
 ├── specs/               scenario documents (owned by the QA owner)
-│   └── _TEMPLATE.md
+│   ├── _TEMPLATE.md
+│   ├── phase-1-auth.md  index, coverage map and open questions for Phase 1
+│   └── auth-*.md        Phase 1 area specs
 └── tests/               executable black-box tests
-    └── _harness.selfcheck.test.js   proves the runner works; not a QA scenario
+    ├── _harness.selfcheck.test.js   proves the runner works; not a QA scenario
+    └── auth/            Phase 1 QA tests, one file per area
 ```
 
 ## Known limitations

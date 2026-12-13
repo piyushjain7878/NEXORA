@@ -1,7 +1,8 @@
 # Architecture
 
 NEXORA is an educational digital-banking simulation built on the MERN stack. This document
-describes the architecture as it exists now (end of Batch 0) and the structure later batches
+describes the architecture as it exists now (Batch 0 complete, Batch 1 in progress) and the
+structure later batches
 follow. Planned parts are marked as such; see [`roadmap.md`](roadmap.md) for when they land.
 
 ## Shape: a modular monolith
@@ -33,11 +34,26 @@ server/
 │   │   ├── connection.js    connect, verify transaction support, readiness ping, query hardening
 │   │   ├── transaction.js   withTransaction(): the only way to do atomic multi-document work
 │   │   └── selfCheck.js     preflight and transaction proof behind npm run db:check
-│   ├── lib/                 cross-cutting, framework-free: errors, response, money, logger, redact
+│   ├── lib/                 cross-cutting, framework-free: errors, response, money, logger, redact,
+│   │                        clock (injectable time source), httpHeaders, terminal (prompts)
 │   ├── middleware/          requestId, validate, notFound, errorHandler
 │   └── modules/             one folder per feature
-│       └── health/          GET /api/v1/health, GET /api/v1/health/ready
+│       ├── health/          GET /api/v1/health, GET /api/v1/health/ready
+│       └── auth/            Batch 1, in progress: no routes yet
+│           ├── models/      users, user_credentials, auth_sessions, refresh_tokens,
+│           │                auth_throttles, security_events, system_bootstrap
+│           ├── password/    policy (NIST-style), offline blocklist, Argon2id hasher + limiter
+│           ├── data/        bundled NCSC top-100k password list
+│           ├── keys.js      per-purpose keys derived from AUTH_SECRET (HKDF)
+│           ├── audit.js     the only writer of security_events; scrubs secrets
+│           ├── email.js     email normalisation
+│           ├── auth.schemas.js  shared email and full-name rules (Zod)
+│           ├── roles.js     CUSTOMER, ADMIN, reserved AUDITOR
+│           ├── permissions.js   role-to-permission matrix, deny by default
+│           ├── admin-bootstrap.js  one-time first admin, in one transaction
+│           └── seed-admin-cli.js   prompts behind npm run seed:admin
 ├── scripts/check-db.js      Atlas connectivity and transaction check (read-only by default)
+├── scripts/seed-admin.js    npm run seed:admin: interactive, one-time first administrator
 ├── tests/                   developer tests (unit, api, integration)
 └── qa/                      independent QA harness (see ADR 0005)
 ```
@@ -71,7 +87,10 @@ Middleware order in `createApp()` (`server/src/app.js`), and why:
 9. **errorHandler**: the only place an error becomes an HTTP response.
 
 Express itself is hardened in `createApp()`: `x-powered-by` off, the `simple` query parser (no
-nested objects from query strings), and `trust proxy` off until a proxy is deliberately configured.
+nested objects from query strings), and `trust proxy` set from `TRUST_PROXY` (default `0`: off,
+so `X-Forwarded-For` is ignored until a proxy is deliberately configured). `createApp()` also takes
+an injectable `clock`, which every expiry, delay and lock rule reads, so tests can move time
+without sleeping.
 
 ### Configuration
 
@@ -111,29 +130,46 @@ both the root logger and pino-http, because pino-http otherwise replaces the err
 
 ```
 client/src/
-├── main.jsx                 React root
-├── App.jsx                  router: /, /app/* (lazy), /admin/* (lazy), 404
-├── index.css                Tailwind v4 theme tokens
-├── lib/api.js               envelope-aware fetch client, ApiError
-├── components/              Wordmark, HealthStatus, SimulationNotice, PortalShell
-├── pages/                   Landing, NotFound
+├── main.jsx, App.jsx        router: /, /login, /register, /app/* and /admin/* (lazy, behind
+│                            a role guard), 404; everything inside <SessionProvider>
+├── lib/
+│   ├── api.js               envelope-aware fetch client, ApiError (code, details, Retry-After)
+│   ├── session.js           session manager: in-memory access token, cookie refresh
+│   │                        (single-flight + Web Lock + one 409 retry), lock/unlock, step-up,
+│   │                        logout, cross-tab BroadcastChannel; framework-free and unit-tested
+│   ├── money.js             rupee text → integer paise (BigInt parse), INR formatting
+│   └── format.js            dates, account numbers, idempotency keys
+├── auth/                    SessionProvider (15-minute inactivity lock), RequireRole guard,
+│                            LockScreen, data hooks (useApiResource, useMutation)
+├── components/              UI kit (ui.jsx), AppShell (sidebar / mobile drawer)
+├── pages/                   Landing, sign-in/registration, security settings, 404
 └── portals/
-    ├── customer/            customer banking portal (screens in Batch 7)
-    └── admin/               operations console (screens in Batch 8)
+    ├── customer/            dashboard, accounts + statements, transfer, payees, history,
+    │                        notifications
+    └── admin/               overview, customers, transaction monitor, risk flags,
+                             reconciliation, security events, step-up dialog
 ```
 
-- **Two workspaces, one app.** The customer portal and the operations console are separate route
-  trees, each lazy-loaded into its own bundle, sharing one design system. Access control is
-  enforced by the API (Batch 1), never by hiding routes.
-- **One origin in development.** Vite proxies `/api` to the API server, so the browser sees one
-  origin and cookies stay first-party.
+- **Two workspaces, one app.** Each portal is its own lazy bundle, loaded only after the role
+  guard passes: a customer never downloads the operations console (verified in the browser
+  check). The guard is for experience only; the API enforces every permission itself.
+- **Tokens.** The access token lives in a JavaScript closure in `session.js` and is never written
+  to any storage; the refresh token is an HttpOnly cookie the page cannot read. A reload restores
+  the session through the cookie.
+- **One origin in development.** Vite proxies `/api` to the API server (`vite` and `vite
+preview`), so the browser sees one origin and cookies stay first-party.
+- **Money in the browser** is entered as text, parsed to integer paise without floating point and
+  sent as an integer; every displayed amount is formatted from paise.
 
-## Real-time and background work (planned)
+## Notifications and risk flags (added 2026-12-13)
 
-- Socket.IO for notifications (Batch 6), authenticated at handshake, one room per user, events
-  emitted only after the transaction commits.
+- Written by the transfer, deposit and reversal services **inside the money transaction**, so
+  they are exactly-once and roll back with it (`modules/notifications/`, `modules/risk/`).
+- Risk rules are a pure function (`risk.rules.js`); flags inform staff and never block.
+- Notifications are delivered by polling (30 s while the tab is visible). A push channel
+  (Socket.IO) was planned but is not built; see [`limitations.md`](limitations.md).
 - Redis/BullMQ are not used. They become justified only with multiple API instances (shared rate
-  limits) or long-running jobs; see [`limitations.md`](limitations.md).
+  limits) or long-running jobs.
 
 ## Decision records
 
@@ -142,3 +178,5 @@ client/src/
 - [ADR 0003](adr/0003-money-integer-paise.md): money as integer paise
 - [ADR 0004](adr/0004-javascript-esm-zod.md): JavaScript ES modules with Zod
 - [ADR 0005](adr/0005-independent-qa.md): independent QA, separate from developer tests
+- [ADR 0006](adr/0006-refresh-concurrency-session-switching-step-up.md): refresh concurrency,
+  browser account switching and single-use step-up

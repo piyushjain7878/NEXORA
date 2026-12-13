@@ -7,6 +7,8 @@ const VALID = Object.freeze({
   MONGODB_DB_NAME: 'nexora_test',
   CLIENT_ORIGIN: 'http://localhost:5173',
   LOG_LEVEL: 'silent',
+  // 32 bytes of zeros, base64url: valid length. Never a real key.
+  AUTH_SECRET: Buffer.alloc(32).toString('base64url'),
 });
 
 function loadExpectingError(source) {
@@ -29,9 +31,13 @@ describe('loadEnv', () => {
       mongo: { uri: VALID.MONGODB_URI, dbName: 'nexora_test' },
       clientOrigins: ['http://localhost:5173'],
       logLevel: 'silent',
+      trustProxy: 0,
+      auth: { secret: VALID.AUTH_SECRET, cookieSecure: true, rateLimitPerMinute: 60 },
+      banking: { openingCreditPaise: 1_000_000 },
     });
     expect(Object.isFrozen(config)).toBe(true);
     expect(Object.isFrozen(config.mongo)).toBe(true);
+    expect(Object.isFrozen(config.auth)).toBe(true);
   });
 
   it('applies defaults for optional keys', () => {
@@ -58,6 +64,7 @@ describe('loadEnv', () => {
         'MONGODB_URI: is required',
         'MONGODB_DB_NAME: is required',
         'CLIENT_ORIGIN: is required',
+        'AUTH_SECRET: is required',
       ]),
     );
   });
@@ -72,6 +79,14 @@ describe('loadEnv', () => {
     ['CLIENT_ORIGIN', 'http://localhost:5173/app'],
     ['CLIENT_ORIGIN', 'ftp://files.example'],
     ['LOG_LEVEL', 'verbose'],
+    ['AUTH_SECRET', Buffer.alloc(31).toString('base64url')],
+    ['AUTH_SECRET', 'not+base64url/=='],
+    ['COOKIE_SECURE', 'yes'],
+    ['COOKIE_SECURE', '0'],
+    ['TRUST_PROXY', '-1'],
+    ['TRUST_PROXY', '11'],
+    ['TRUST_PROXY', '1.5'],
+    ['AUTH_RATE_LIMIT_PER_MINUTE', '0'],
   ])('rejects invalid %s', (key, value) => {
     const err = loadExpectingError({ ...VALID, [key]: value });
     expect(err).toBeInstanceOf(ConfigError);
@@ -85,5 +100,37 @@ describe('loadEnv', () => {
     expect(err.message).not.toContain('Sup3rS3cretPw');
     expect(err.message).not.toContain('admin');
     expect(JSON.stringify(err.problems)).not.toContain('Sup3rS3cretPw');
+  });
+
+  it('reads the auth settings', () => {
+    const config = loadEnv({
+      ...VALID,
+      COOKIE_SECURE: 'false',
+      TRUST_PROXY: '2',
+      AUTH_RATE_LIMIT_PER_MINUTE: '1000',
+    });
+    expect(config.trustProxy).toBe(2);
+    expect(config.auth.cookieSecure).toBe(false);
+    expect(config.auth.rateLimitPerMinute).toBe(1000);
+  });
+
+  it.each(['development', 'test'])('allows COOKIE_SECURE=false when NODE_ENV=%s', (nodeEnv) => {
+    const config = loadEnv({ ...VALID, NODE_ENV: nodeEnv, COOKIE_SECURE: 'false' });
+    expect(config.auth.cookieSecure).toBe(false);
+  });
+
+  it('refuses COOKIE_SECURE=false in production', () => {
+    const err = loadExpectingError({ ...VALID, NODE_ENV: 'production', COOKIE_SECURE: 'false' });
+    expect(err).toBeInstanceOf(ConfigError);
+    expect(err.problems).toEqual([
+      'COOKIE_SECURE: may be false only when NODE_ENV is development or test',
+    ]);
+  });
+
+  it('never includes a rejected AUTH_SECRET in the error message', () => {
+    const shortSecret = 'ShortButSecretValue123';
+    const err = loadExpectingError({ ...VALID, AUTH_SECRET: shortSecret });
+    expect(err.problems.some((p) => p.startsWith('AUTH_SECRET:'))).toBe(true);
+    expect(err.message).not.toContain(shortSecret);
   });
 });

@@ -81,6 +81,10 @@ export function errorHandler({ logger }) {
       log.error({ err, requestId: req.id }, appError.message);
     }
 
+    if (appError.retryAfterSeconds !== undefined) {
+      res.set('Retry-After', String(appError.retryAfterSeconds));
+    }
+
     const body = errorBody({
       code: appError.code,
       message: appError.message,

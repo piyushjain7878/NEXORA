@@ -5,6 +5,8 @@ import { ConfigError, loadDotenvFile, loadEnv } from './config/env.js';
 import { connectDatabase, disconnectDatabase, isDatabaseReady } from './db/connection.js';
 import { createLogger } from './lib/logger.js';
 import { describeErrorSafely } from './lib/redact.js';
+import { ensureBankingIndexes } from './modules/accounts/banking.indexes.js';
+import { ensureAuthIndexes } from './modules/auth/models/index.js';
 
 const SHUTDOWN_GRACE_MS = 10_000;
 
@@ -36,7 +38,14 @@ async function main() {
   const deployment = await connectDatabase(config.mongo);
   logger.info({ deployment: deployment.kind }, 'Connected to MongoDB');
 
+  // Unique emails, unique token hashes and one-time bootstrap rely on these indexes, so they must
+  // exist before the first request is served.
+  await ensureAuthIndexes();
+  await ensureBankingIndexes();
+
   const app = createApp({ config, logger, readinessChecks: { database: isDatabaseReady } });
+  // Compute the dummy hash now, so the first login for an unknown email is not measurably faster.
+  await app.locals.auth.hasher.warmUp();
   const server = createServer(app);
   await listen(server, config.port);
   logger.info({ port: config.port, env: config.nodeEnv }, 'NEXORA API listening');
