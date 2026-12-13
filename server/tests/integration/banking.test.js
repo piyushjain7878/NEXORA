@@ -652,6 +652,42 @@ describe('beneficiaries', () => {
     expect((await alice.del(`/beneficiaries/${saved.id}`)).status).toBe(204);
     expect((await alice.get('/beneficiaries')).body.data).toEqual([]);
   });
+
+  it('lists multiple saved payees newest-first with current account status', async () => {
+    const alice = await customerWithAccount('alice@example.com', 'Alice Rao');
+    const bob = await customerWithAccount('bob@example.com', 'Bob Mehta');
+    const carol = await customerWithAccount('carol@example.com', 'Carol');
+    const first = await payee(alice, bob, 'Bob');
+    now += 1000;
+    const second = await payee(alice, carol, 'Carol');
+    await db()
+      .collection('accounts')
+      .updateOne(
+        { _id: new mongoose.Types.ObjectId(bob.account.id) },
+        { $set: { status: 'frozen' } },
+      );
+
+    const list = await alice.get('/beneficiaries');
+    expect(list.status).toBe(200);
+    expect(list.body.data).toHaveLength(2);
+    expect(list.body.data[0]).toMatchObject({
+      id: second.id,
+      nickname: 'Carol',
+      payeeName: 'Carol',
+      accountStatus: 'active',
+    });
+    expect(list.body.data[1]).toMatchObject({
+      id: first.id,
+      nickname: 'Bob',
+      payeeName: 'Bob M.',
+      accountStatus: 'unavailable',
+    });
+
+    // Empty statement page short-circuits cleanly.
+    const emptyPage = await alice.get(`/accounts/${alice.account.id}/transactions?page=99`);
+    expect(emptyPage.status).toBe(200);
+    expect(emptyPage.body.data).toEqual([]);
+  });
 });
 
 describe('admin operations', () => {

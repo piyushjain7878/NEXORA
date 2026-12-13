@@ -10,7 +10,7 @@
 //   /admin/accounts/:accountId/status, /admin/accounts/:accountId/deposits,
 //   /admin/transactions/:journalId/reversal, /admin/risk-flags, /admin/risk-flags/:flagId/review
 import { Router } from 'express';
-import { created, ok } from '../../lib/response.js';
+import { created, noContent, ok } from '../../lib/response.js';
 import { validate } from '../../middleware/validate.js';
 import { authenticateBearer, authorize } from '../auth/auth.middleware.js';
 import { hasPermission, PERMISSIONS } from '../auth/permissions.js';
@@ -42,8 +42,6 @@ import {
   transferSchema,
   updateBeneficiarySchema,
 } from './banking.schemas.js';
-
-const noContent = (res) => res.status(204).end();
 
 /**
  * @param {ReturnType<import('../auth/auth.context.js').createAuthContext>} ctx

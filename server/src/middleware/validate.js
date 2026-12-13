@@ -8,7 +8,19 @@
 //
 // Schemas should be strict (z.strictObject) so unknown keys are rejected rather than silently
 // dropped — this is the defence against mass assignment (e.g. a client sending "role": "ADMIN").
+import { z } from 'zod';
 import { AppError } from '../lib/errors.js';
+
+/** 24-character hexadecimal MongoDB ObjectId string. */
+export const objectIdSchema = z
+  .string()
+  .regex(/^[0-9a-f]{24}$/, 'Must be a 24-character hexadecimal ID');
+
+/** Standard pagination query fields (docs/api/conventions.md). */
+export const pageQueryFields = {
+  page: z.coerce.number().int().min(1).max(100_000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+};
 
 const PARTS = ['params', 'query', 'body'];
 

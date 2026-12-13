@@ -2,11 +2,12 @@
 // Strict objects: unknown fields are rejected (no mass assignment of status, balance, owner…).
 // Money is a JSON integer of paise only (ADR 0003): strings, decimals and floats are refused.
 import { z } from 'zod';
+import { objectIdSchema, pageQueryFields } from '../../middleware/validate.js';
 
 export const MAX_TRANSFER_PAISE = 100_000_000; // ₹10,00,000 per transfer
 export const MAX_DEPOSIT_PAISE = 100_000_000;
 
-export const objectId = z.string().regex(/^[0-9a-f]{24}$/, 'Must be a 24-character hexadecimal ID');
+export const objectId = objectIdSchema;
 
 const CONTROL = /\p{Cc}/u;
 const plainText = (max) =>
@@ -23,10 +24,7 @@ export const amountPaiseSchema = (max) =>
     .positive('amountPaise must be greater than zero')
     .max(max, `amountPaise must be at most ${max}`);
 
-export const pageQuery = {
-  page: z.coerce.number().int().min(1).max(100_000).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20),
-};
+export const pageQuery = pageQueryFields;
 
 export const openAccountSchema = z.strictObject({ type: z.literal('savings').default('savings') });
 

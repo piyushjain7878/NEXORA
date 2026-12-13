@@ -19,6 +19,21 @@ export function created(res, data, { meta } = {}) {
   return ok(res, data, { status: 201, meta });
 }
 
+/** 204 No Content. */
+export function noContent(res) {
+  return res.status(204).end();
+}
+
+/** Standard pagination `meta` block (docs/api/conventions.md). */
+export function pageMeta(page, pageSize, totalItems) {
+  return {
+    page,
+    pageSize,
+    totalItems,
+    totalPages: Math.ceil(totalItems / pageSize),
+  };
+}
+
 /**
  * Build (but do not send) an error body. Used by the central error handler.
  * @param {{ code: string, message: string, details?: unknown, requestId?: string }} params

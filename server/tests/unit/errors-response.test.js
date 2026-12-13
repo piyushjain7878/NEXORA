@@ -1,5 +1,5 @@
 import { AppError, ERROR_CODES, isAppError } from '../../src/lib/errors.js';
-import { created, errorBody, ok } from '../../src/lib/response.js';
+import { created, errorBody, noContent, ok, pageMeta } from '../../src/lib/response.js';
 
 function fakeResponse() {
   return {
@@ -7,6 +7,10 @@ function fakeResponse() {
     body: undefined,
     status(code) {
       this.statusCode = code;
+      return this;
+    },
+    end() {
+      this.ended = true;
       return this;
     },
     json(payload) {
@@ -110,5 +114,17 @@ describe('response envelope', () => {
       errorBody({ code: 'VALIDATION_ERROR', message: 'bad', details: [1], requestId: 'r2' }).error
         .details,
     ).toEqual([1]);
+  });
+
+  it('noContent() sends 204 and ends the response', () => {
+    const res = fakeResponse();
+    noContent(res);
+    expect(res.statusCode).toBe(204);
+    expect(res.ended).toBe(true);
+  });
+
+  it('pageMeta() computes totalPages accurately', () => {
+    expect(pageMeta(1, 20, 0)).toEqual({ page: 1, pageSize: 20, totalItems: 0, totalPages: 0 });
+    expect(pageMeta(2, 15, 31)).toEqual({ page: 2, pageSize: 15, totalItems: 31, totalPages: 3 });
   });
 });

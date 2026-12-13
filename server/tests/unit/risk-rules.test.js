@@ -37,6 +37,14 @@ describe('transfer risk rules', () => {
     expect(codes({ amountPaise: 100_000, balanceBeforePaise: 100_000 })).toEqual([
       'DRAINS_BALANCE',
     ]);
+    // Exact BigInt comparison even when balanceBeforePaise * 9 would exceed MAX_SAFE_INTEGER.
+    expect(codes({ amountPaise: 100_000, balanceBeforePaise: Number.MAX_SAFE_INTEGER })).toEqual(
+      [],
+    );
+    // Exact BigInt comparison even when balanceBeforePaise * 9 would exceed MAX_SAFE_INTEGER.
+    expect(codes({ amountPaise: 100_000, balanceBeforePaise: Number.MAX_SAFE_INTEGER })).toEqual(
+      [],
+    );
   });
 
   it('RAPID_TRANSFERS from the third transfer in the window', () => {
