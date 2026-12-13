@@ -173,3 +173,25 @@ operation buffering timed out after 10000ms` in `afterAll`, `qa.stop()` → `dro
 - Spec changes: none. No QA test, spec or support file changed.
 - Not QA: the end-to-end journey check (`npm run verify:journeys`, 49/49) is a developer check
   written by the same agent that wrote the client, so it is not independent evidence.
+
+## Run 7 — 2026-12-13 — Final hardening (risk flags, notifications, client fixes)
+
+- Commit: changes on top of `e61fe6d`, committed as `32dfd84` and `662607c`
+  (`feature/phase-1-auth`), plus the documentation commit recording this run.
+- Command: `npm run test:qa`
+- Suites / tests: 5 suites passed, 1 failed; **120 passed, 0 failed, 120 total** (unchanged).
+- Failures: no test fails. `qa/tests/auth/brute-force.test.js` is still reported as a failed suite
+  only because of the harness teardown defect (Run 3). It stays with the QA owner.
+- **Root cause of the teardown defect (read-only investigation, nothing changed).** Every QA app
+  started by `startQaApp()` in one test file shares mongoose's single global connection. The
+  brute-force file starts two nested apps (`direct`, `coarse`); each nested `afterAll` calls
+  `stop()`, which runs `mongoose.disconnect()` and closes that shared connection. The outer
+  `afterAll` then calls `qa.stop()` → `mongoose.connection.dropDatabase()` on a closed
+  connection, which mongoose buffers until it times out after 10 s. Suggested fix for the QA owner
+  (in `qa/support/http.js`, owner's approval needed): count started apps and disconnect only
+  when the last one stops, dropping each app's own database with
+  `mongoose.connection.useDb(dbName).dropDatabase()`. No expected result changes.
+- Spec changes: none. No QA test, spec or support file changed.
+- Not QA (developer checks by the same agent): `npm run verify:journeys` 56/56 and
+  `npm run verify:browser` 61/61 (headless Chrome, production build, separate in-memory demo
+  stack).

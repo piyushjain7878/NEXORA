@@ -186,3 +186,31 @@ Fields:
   component tests. Missing endpoints are listed in `limitations.md`, not invented.
 - **Independently verified:** _pending — to be completed by the project owner._
 - **Outcome:** local commits on `feature/phase-1-auth`, not pushed.
+
+## Activity 7 — Final hardening and assessment preparation
+
+- **Date:** 2026-12-13
+- **Recorded first:** the Sprint C commits of Activity 6 are `6e4e870`, `3048f4f` and `e61fe6d`,
+  local only.
+- **Asked:** browser verification, a security and configuration review, small safe assessment
+  gaps (risk flags, notifications), full verification, submission documentation.
+- **Claude Code contributed:**
+  - `npm run verify:browser`: drives the real app in headless Google Chrome over the DevTools
+    protocol (no new dependency), with a test-only clock for the inactivity lock; screenshots in
+    `docs/screenshots/`.
+  - **Defect D1 found by the browser check and fixed:** a wrong step-up password was retried after
+    a refresh, then ended the session, doubling the server's failure count. Regression test added.
+  - Smaller defects found in the browser and fixed: missing favicon, misleading lock-screen
+    wording, a notification badge that stayed stale, cramped admin transaction table, a plural,
+    rate-limit waits shown in seconds.
+  - Security review: no secrets or demo passwords tracked; live probes of CORS, Origin and
+    client-header checks and cookie flags; step-up tests added for status change and reversal.
+  - Risk flags (four explainable rules, reason codes, review queue) and in-app notifications,
+    both written inside the money transaction; 16 new developer tests.
+  - Documentation: README (local demo, screenshots), demo script, API, architecture, security,
+    limitations, testing strategy, roadmap; root-cause analysis of the QA teardown defect.
+- **Not done:** the Atlas transaction check (needs the owner's approval of the database); no
+  Firefox/Safari, physical device or screen-reader testing; the QA teardown defect is left to its
+  owner.
+- **Independently verified:** _pending — to be completed by the project owner._
+- **Outcome:** local commits on `feature/phase-1-auth`, not pushed.

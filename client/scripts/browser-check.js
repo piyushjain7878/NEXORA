@@ -853,10 +853,8 @@ async function main() {
     await admin.fill('Your password', ADMIN_PASSWORD, { within: '[role=dialog]' });
     await admin.click('Reverse', { within: '[role=dialog]' });
     await admin.waitText('Reversed NX');
-    check(
-      'Reverse a journal with step-up → compensating entry',
-      await admin.hasText('Compensating entry'),
-    );
+    const compensating = await admin.waitText('Compensating entry').catch(() => false);
+    check('Reverse a journal with step-up → compensating entry', compensating);
 
     await admin.click('Reconciliation');
     await admin.waitText('Ledger is balanced');
