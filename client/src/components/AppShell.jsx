@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { useSession } from '../auth/SessionProvider.jsx';
+import { firstInitial } from '../lib/format.js';
 import { SimulationNotice } from './SimulationNotice.jsx';
 import { Button } from './ui.jsx';
 import { Wordmark } from './Wordmark.jsx';
@@ -88,7 +89,7 @@ function UserPanel() {
     <div className="border-t border-navy-700 pt-4">
       <div className="flex items-center gap-3 px-1">
         <div className="grid size-9 shrink-0 place-items-center rounded-full bg-navy-700 text-sm font-semibold text-white">
-          {user?.fullName?.[0] ?? '?'}
+          {firstInitial(user?.fullName)}
         </div>
         <div className="min-w-0">
           <p className="truncate text-sm font-medium text-white">{user?.fullName}</p>

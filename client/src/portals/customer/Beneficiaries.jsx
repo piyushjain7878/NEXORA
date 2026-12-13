@@ -17,7 +17,7 @@ import {
   PageHeader,
 } from '../../components/ui.jsx';
 import { jsonBody } from '../../lib/api.js';
-import { formatDate } from '../../lib/format.js';
+import { firstInitial, formatDate } from '../../lib/format.js';
 
 function AddBeneficiary({ onAdded }) {
   const { session } = useSession();
@@ -239,7 +239,7 @@ export function BeneficiariesPage() {
               {list.map((b) => (
                 <li key={b.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
                   <div className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-50 font-semibold text-brand-700">
-                    {b.nickname[0]?.toUpperCase()}
+                    {firstInitial(b.nickname)}
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-ink">{b.nickname}</p>

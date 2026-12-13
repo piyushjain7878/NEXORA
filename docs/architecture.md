@@ -1,9 +1,7 @@
 # Architecture
 
 NEXORA is an educational digital-banking simulation built on the MERN stack. This document
-describes the architecture as it exists now (Batch 0 complete, Batch 1 in progress) and the
-structure later batches
-follow. Planned parts are marked as such; see [`roadmap.md`](roadmap.md) for when they land.
+describes the current modular monolith architecture across the API server and web client.
 
 ## Shape: a modular monolith
 
@@ -32,6 +30,7 @@ server/
 │   ├── config/env.js        Zod-validated environment → frozen config object
 │   ├── db/
 │   │   ├── connection.js    connect, verify transaction support, readiness ping, query hardening
+│   │   ├── query.js         shared ObjectId, trusted `$in`, and regex-escape helpers
 │   │   ├── transaction.js   withTransaction(): the only way to do atomic multi-document work
 │   │   └── selfCheck.js     preflight and transaction proof behind npm run db:check
 │   ├── lib/                 cross-cutting, framework-free: errors, response, money, logger, redact,
@@ -39,37 +38,50 @@ server/
 │   ├── middleware/          requestId, validate, notFound, errorHandler
 │   └── modules/             one folder per feature
 │       ├── health/          GET /api/v1/health, GET /api/v1/health/ready
-│       └── auth/            Batch 1, in progress: no routes yet
-│           ├── models/      users, user_credentials, auth_sessions, refresh_tokens,
-│           │                auth_throttles, security_events, system_bootstrap
-│           ├── password/    policy (NIST-style), offline blocklist, Argon2id hasher + limiter
-│           ├── data/        bundled NCSC top-100k password list
-│           ├── keys.js      per-purpose keys derived from AUTH_SECRET (HKDF)
-│           ├── audit.js     the only writer of security_events; scrubs secrets
-│           ├── email.js     email normalisation
-│           ├── auth.schemas.js  shared email and full-name rules (Zod)
-│           ├── roles.js     CUSTOMER, ADMIN, reserved AUDITOR
-│           ├── permissions.js   role-to-permission matrix, deny by default
-│           ├── admin-bootstrap.js  one-time first admin, in one transaction
-│           └── seed-admin-cli.js   prompts behind npm run seed:admin
-├── scripts/check-db.js      Atlas connectivity and transaction check (read-only by default)
-├── scripts/seed-admin.js    npm run seed:admin: interactive, one-time first administrator
+│       ├── auth/            authentication, sessions, RBAC, throttling, audit log, admin bootstrap
+│       │   ├── models/      users, user_credentials, auth_sessions, refresh_tokens,
+│       │   │                auth_throttles, security_events, system_bootstrap
+│       │   ├── password/    policy (NIST-style), offline blocklist, Argon2id hasher + limiter
+│       │   ├── data/        bundled NCSC top-100k password list
+│       │   ├── keys.js      per-purpose keys derived from AUTH_SECRET (HKDF)
+│       │   ├── audit.js     the only writer of security_events; scrubs secrets
+│       │   ├── email.js     email normalisation
+│       │   ├── session.rules.js         session state, expiry, lock, step-up & secret checks
+│       │   ├── auth.token-lifecycle.js  session start, refresh rotation, logout, lock, unlock
+│       │   ├── auth.service.js          register, login, bearer auth, sessions, step-up, password
+│       │   ├── admin.auth.service.js    security-event queries & admin session revocation
+│       │   ├── auth.routes.js           /api/v1/auth endpoints
+│       │   ├── admin.routes.js          /api/v1/admin auth & audit endpoints
+│       │   ├── auth.schemas.js          Zod request schemas
+│       │   ├── roles.js                 CUSTOMER, ADMIN, reserved AUDITOR
+│       │   ├── permissions.js           role-to-permission matrix, deny by default
+│       │   ├── admin-bootstrap.js       one-time first admin, in one transaction
+│       │   └── seed-admin-cli.js        prompts behind npm run seed:admin
+│       ├── accounts/        customer accounts, statements, banking routes/schemas/views, admin ops
+│       ├── ledger/          double-entry journals, immutable ledger_entries, reconciliation
+│       ├── transfers/       internal customer & own-account transfers
+│       ├── beneficiaries/   saved payees
+│       ├── idempotency/     idempotency_keys claim, lease & replay
+│       ├── risk/            explainable transfer risk rules & staff review queue
+│       └── notifications/   in-app customer notifications
+├── scripts/
+│   ├── check-db.js          Atlas connectivity and transaction check (read-only by default)
+│   ├── demo-server.js       in-memory replica-set demo API (`npm run demo`)
+│   └── seed-admin.js        npm run seed:admin: interactive, one-time first administrator
 ├── tests/                   developer tests (unit, api, integration)
 └── qa/                      independent QA harness (see ADR 0005)
 ```
 
-### Feature modules (from Batch 1)
+### Feature modules
 
-Each feature lives in `src/modules/<feature>/` and owns its full vertical slice:
+Each feature lives in `src/modules/<feature>/` and keeps HTTP routing thin and business rules inside services:
 
-- `<feature>.routes.js`: Express router, path definitions, `validate(...)` per route
-- `<feature>.controller.js`: translate HTTP to service calls and service results to responses
+- `<feature>.routes.js`: Express router, path definitions, auth/permission middleware, `validate(...)`
 - `<feature>.service.js`: business rules and transactions; no Express objects
-- `<feature>.model.js`: Mongoose schema, indexes
+- `<feature>.model.js` / `models/`: Mongoose schema, indexes
 - `<feature>.schemas.js`: Zod request schemas (strict objects)
 
-Rules: controllers never touch models directly; services never see `req`/`res`; modules talk to
-each other through services, never through each other's models.
+Rules: routes never query models directly; services never see `req`/`res` (except `req` metadata passed to `audit.record`); modules talk to each other through services or shared `db`/`lib` helpers, never by reaching into another module's private internals.
 
 ### Request lifecycle
 

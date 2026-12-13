@@ -2,7 +2,9 @@
 // idempotent, need a fresh step-up grant (consumed after validation and the idempotency check),
 // and are written to the security audit log.
 import mongoose from 'mongoose';
+import { escapeRegex, inList, toObjectId } from '../../db/query.js';
 import { AppError } from '../../lib/errors.js';
+import { pageMeta } from '../../lib/response.js';
 import { ROLES } from '../auth/roles.js';
 import { User } from '../auth/models/index.js';
 import { consumeStepUp } from '../auth/session.rules.js';
@@ -17,11 +19,8 @@ import {
   SYSTEM_ACCOUNTS,
 } from '../ledger/ledger.service.js';
 import { Account } from './account.model.js';
-import { inList } from './accounts.service.js';
-import { pageMeta, SYSTEM_DISPLAY_NAME } from './banking.views.js';
+import { SYSTEM_DISPLAY_NAME } from './banking.views.js';
 
-const oid = (id) => new mongoose.Types.ObjectId(String(id));
-const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const REVERSIBLE = new Set(['opening_credit', 'deposit', 'transfer']);
 
 /**
@@ -42,12 +41,15 @@ export function createAdminBankingService(ctx) {
         .lean(),
       User.countDocuments(filter),
     ]);
-    const accounts = await Account.find({
-      ownerUserId: inList(users.map((u) => u._id)),
-      kind: 'customer',
-    })
-      .sort({ createdAt: 1 })
-      .lean();
+    const accounts =
+      users.length > 0
+        ? await Account.find({
+            ownerUserId: inList(users.map((u) => u._id)),
+            kind: 'customer',
+          })
+            .sort({ createdAt: 1 })
+            .lean()
+        : [];
     const byOwner = new Map();
     for (const a of accounts) {
       const key = String(a.ownerUserId);
@@ -70,12 +72,15 @@ export function createAdminBankingService(ctx) {
   }
 
   async function describeAccounts(ids) {
+    if (ids.length === 0) return new Map();
     const accounts = await Account.find({ _id: inList(ids) }).lean();
-    const owners = await User.find({
-      _id: inList(accounts.map((a) => a.ownerUserId).filter(Boolean)),
-    })
-      .select('fullName email')
-      .lean();
+    const ownerIds = accounts.map((a) => a.ownerUserId).filter(Boolean);
+    const owners =
+      ownerIds.length > 0
+        ? await User.find({ _id: inList(ownerIds) })
+            .select('fullName email')
+            .lean()
+        : [];
     const ownerById = new Map(owners.map((u) => [String(u._id), u]));
     return new Map(
       accounts.map((a) => [
@@ -97,7 +102,10 @@ export function createAdminBankingService(ctx) {
     const filter = {};
     if (type) filter.type = type;
     if (accountId) {
-      filter.$or = [{ fromAccountId: oid(accountId) }, { toAccountId: oid(accountId) }];
+      filter.$or = [
+        { fromAccountId: toObjectId(accountId) },
+        { toAccountId: toObjectId(accountId) },
+      ];
     }
     const query = accountId ? mongoose.trusted(filter) : filter;
     const [journals, totalItems] = await Promise.all([
@@ -108,16 +116,18 @@ export function createAdminBankingService(ctx) {
         .lean(),
       Journal.countDocuments(query),
     ]);
-    const accounts = await describeAccounts(
-      journals.flatMap((j) => [j.fromAccountId, j.toAccountId]),
-    );
-    const reversals = await Journal.find({
-      reversalOfJournalId: inList(journals.map((j) => j._id)),
-    })
-      .select('reversalOfJournalId reference')
-      .lean();
+    if (journals.length === 0) {
+      return { items: [], meta: pageMeta(page, pageSize, totalItems) };
+    }
+    const journalIds = journals.map((j) => j._id);
+    const [accounts, reversals, risk] = await Promise.all([
+      describeAccounts(journals.flatMap((j) => [j.fromAccountId, j.toAccountId])),
+      Journal.find({ reversalOfJournalId: inList(journalIds) })
+        .select('reversalOfJournalId reference')
+        .lean(),
+      riskByJournal(journalIds),
+    ]);
     const reversedBy = new Map(reversals.map((r) => [String(r.reversalOfJournalId), r.reference]));
-    const risk = await riskByJournal(journals.map((j) => j._id));
     const items = journals.map((j) => ({
       id: String(j._id),
       reference: j.reference,
@@ -137,7 +147,7 @@ export function createAdminBankingService(ctx) {
   }
 
   async function setAccountStatus(auth, accountId, { status }, req) {
-    const account = await Account.findOne({ _id: oid(accountId), kind: 'customer' }).lean();
+    const account = await Account.findOne({ _id: toObjectId(accountId), kind: 'customer' }).lean();
     if (!account) throw AppError.notFound('Account not found');
     await consumeStepUp(ctx, auth.session._id);
     if (account.status === 'closed') throw AppError.unprocessable('A closed account cannot change');
@@ -170,23 +180,24 @@ export function createAdminBankingService(ctx) {
       key,
       fingerprint: requestFingerprint('admin:deposit', { accountId, ...body }),
       beforeExecute: async () => {
-        const target = await Account.exists({ _id: oid(accountId), kind: 'customer' });
+        const target = await Account.exists({ _id: toObjectId(accountId), kind: 'customer' });
         if (!target) throw AppError.notFound('Account not found');
         await consumeStepUp(ctx, auth.session._id);
         // Outside the transaction: a snapshot started earlier would not see a new system account.
         funding = await ensureSystemAccount(SYSTEM_ACCOUNTS.FUNDING, clock);
       },
       execute: async (dbSession) => {
+        const accountOid = toObjectId(accountId);
         const { journal, entries } = await postJournal(dbSession, {
           clock,
           type: 'deposit',
           fromAccountId: funding._id,
-          toAccountId: oid(accountId),
+          toAccountId: accountOid,
           amountPaise: body.amountPaise,
           description: body.note ?? 'Simulated deposit',
           initiatedByUserId: auth.user._id,
         });
-        const target = await Account.findById(oid(accountId)).session(dbSession).lean();
+        const target = await Account.findById(accountOid).session(dbSession).lean();
         await notifyAccountOwners(dbSession, { clock }, [
           {
             account: target,
@@ -231,7 +242,7 @@ export function createAdminBankingService(ctx) {
       key,
       fingerprint: requestFingerprint('admin:reversal', { journalId, ...body }),
       beforeExecute: async () => {
-        const original = await Journal.findById(oid(journalId)).lean();
+        const original = await Journal.findById(toObjectId(journalId)).lean();
         if (!original) throw AppError.notFound('Transaction not found');
         if (!REVERSIBLE.has(original.type)) {
           throw AppError.unprocessable('A reversal cannot itself be reversed');
@@ -242,7 +253,7 @@ export function createAdminBankingService(ctx) {
         await consumeStepUp(ctx, auth.session._id);
       },
       execute: async (dbSession) => {
-        const original = await Journal.findById(oid(journalId)).session(dbSession).lean();
+        const original = await Journal.findById(toObjectId(journalId)).session(dbSession).lean();
         // Compensating entry: the mirror image of the original, never an edit of it.
         let posted;
         try {

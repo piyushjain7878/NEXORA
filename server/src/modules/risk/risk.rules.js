@@ -61,7 +61,8 @@ export function assessTransfer({
   const drain = RISK_RULES.DRAINS_BALANCE;
   if (
     amountPaise >= drain.minPaise &&
-    amountPaise * drain.denominator >= balanceBeforePaise * drain.numerator
+    BigInt(amountPaise) * BigInt(drain.denominator) >=
+      BigInt(balanceBeforePaise) * BigInt(drain.numerator)
   ) {
     add('DRAINS_BALANCE', 'Transfer uses 90% or more of the available balance');
   }

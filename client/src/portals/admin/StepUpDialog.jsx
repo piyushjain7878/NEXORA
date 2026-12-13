@@ -59,7 +59,10 @@ export function StepUpDialog({
     } catch (err) {
       setError(
         err.code === 'INVALID_CREDENTIALS'
-          ? { ...err, message: 'Password is not correct. Repeated failures end your session.' }
+          ? (err.withMessage?.('Password is not correct. Repeated failures end your session.') ?? {
+              ...err,
+              message: 'Password is not correct. Repeated failures end your session.',
+            })
           : err,
       );
       setPending(false);
@@ -71,12 +74,14 @@ export function StepUpDialog({
       onDone(result);
     } catch (err) {
       if (!outcomeUnknown(err)) attempt.finish();
+      const retryNote =
+        'The result is unknown; submitting again is safe and will not repeat the operation.';
       setError(
         outcomeUnknown(err)
-          ? {
+          ? (err.withMessage?.(`${err.message} ${retryNote}`) ?? {
               ...err,
-              message: `${err.message} The result is unknown; submitting again is safe and will not repeat the operation.`,
-            }
+              message: `${err.message} ${retryNote}`,
+            })
           : err,
       );
     } finally {

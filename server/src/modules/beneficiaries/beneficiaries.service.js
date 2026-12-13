@@ -1,6 +1,6 @@
 // Saved payees. Every operation is scoped to the caller; another customer's beneficiary answers
 // 404, like one that does not exist.
-import mongoose from 'mongoose';
+import { inList, toObjectId } from '../../db/query.js';
 import { AppError } from '../../lib/errors.js';
 import { Account } from '../accounts/account.model.js';
 import { beneficiaryView } from '../accounts/banking.views.js';
@@ -8,8 +8,6 @@ import { User } from '../auth/models/index.js';
 import { Beneficiary } from './beneficiary.model.js';
 
 export const MAX_BENEFICIARIES = 50;
-
-const oid = (id) => new mongoose.Types.ObjectId(String(id));
 
 export function createBeneficiariesService({ clock }) {
   async function payeeOf(beneficiary) {
@@ -22,7 +20,7 @@ export function createBeneficiariesService({ clock }) {
 
   async function findOwn(user, beneficiaryId) {
     const beneficiary = await Beneficiary.findOne({
-      _id: oid(beneficiaryId),
+      _id: toObjectId(beneficiaryId),
       ownerUserId: user._id,
     }).lean();
     if (!beneficiary) throw AppError.notFound('Beneficiary not found');
@@ -65,7 +63,28 @@ export function createBeneficiariesService({ clock }) {
     const beneficiaries = await Beneficiary.find({ ownerUserId: user._id })
       .sort({ createdAt: -1, _id: -1 })
       .lean();
-    return Promise.all(beneficiaries.map(payeeOf));
+    if (beneficiaries.length === 0) return [];
+
+    const accounts = await Account.find({
+      _id: inList(beneficiaries.map((b) => b.accountId)),
+    }).lean();
+    const ownerIds = accounts.map((a) => a.ownerUserId).filter(Boolean);
+    const owners =
+      ownerIds.length > 0
+        ? await User.find({ _id: inList(ownerIds) })
+            .select('fullName')
+            .lean()
+        : [];
+    const accountById = new Map(accounts.map((a) => [String(a._id), a]));
+    const ownerById = new Map(owners.map((u) => [String(u._id), u]));
+
+    return beneficiaries.map((beneficiary) => {
+      const account = accountById.get(String(beneficiary.accountId)) ?? null;
+      const owner = account?.ownerUserId
+        ? (ownerById.get(String(account.ownerUserId)) ?? null)
+        : null;
+      return beneficiaryView(beneficiary, account, owner);
+    });
   }
 
   async function rename(user, beneficiaryId, { nickname }) {
@@ -79,7 +98,10 @@ export function createBeneficiariesService({ clock }) {
   }
 
   async function remove(user, beneficiaryId) {
-    const result = await Beneficiary.deleteOne({ _id: oid(beneficiaryId), ownerUserId: user._id });
+    const result = await Beneficiary.deleteOne({
+      _id: toObjectId(beneficiaryId),
+      ownerUserId: user._id,
+    });
     if (result.deletedCount !== 1) throw AppError.notFound('Beneficiary not found');
   }
 

@@ -1,11 +1,9 @@
 // In-app notifications: written by the money and account services, read by the customer.
-import mongoose from 'mongoose';
+import { toObjectId } from '../../db/query.js';
 import { AppError } from '../../lib/errors.js';
+import { pageMeta } from '../../lib/response.js';
 import { maskAccountNumber } from '../accounts/account.model.js';
-import { pageMeta } from '../accounts/banking.views.js';
 import { Notification } from './notification.model.js';
-
-const oid = (id) => new mongoose.Types.ObjectId(String(id));
 
 /**
  * Insert notifications for customer-owned accounts (system accounts and missing owners are
@@ -67,7 +65,10 @@ export function createNotificationsService({ clock }) {
 
   async function markRead(user, notificationId) {
     // Only the owner's own notification; an unknown or foreign ID is 404 either way.
-    const found = await Notification.findOne({ _id: oid(notificationId), userId: user._id })
+    const found = await Notification.findOne({
+      _id: toObjectId(notificationId),
+      userId: user._id,
+    })
       .select('_id readAt')
       .lean();
     if (!found) throw AppError.notFound('Notification not found');

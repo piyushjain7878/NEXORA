@@ -57,10 +57,3 @@ export function beneficiaryView(beneficiary, account, owner) {
     createdAt: new Date(beneficiary.createdAt).toISOString(),
   };
 }
-
-export const pageMeta = (page, pageSize, totalItems) => ({
-  page,
-  pageSize,
-  totalItems,
-  totalPages: Math.ceil(totalItems / pageSize),
-});

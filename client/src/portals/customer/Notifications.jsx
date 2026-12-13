@@ -1,5 +1,5 @@
 // In-app notifications (GET /notifications). The server stores facts; this page words them.
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { useSession } from '../../auth/SessionProvider.jsx';
 import { useApiResource, useMutation } from '../../auth/useApi.js';
@@ -13,7 +13,7 @@ import {
   PageHeader,
   Pagination,
 } from '../../components/ui.jsx';
-import { formatDateTime } from '../../lib/format.js';
+import { formatDateTime, parsePageParam } from '../../lib/format.js';
 import { formatPaise } from '../../lib/money.js';
 
 const POLL_MS = 30_000;
@@ -21,12 +21,16 @@ const POLL_MS = 30_000;
 const CHANGED = 'nexora:notifications-changed';
 const announceChange = () => window.dispatchEvent(new Event(CHANGED));
 
-/** Unread count for the navigation badge: on load, on every page change, and every 30 s while visible. */
+/** Unread count for the navigation badge: on load, on route changes, and every 30 s while visible. */
 export function useUnreadNotifications() {
   const { pathname } = useLocation();
+  const prevPath = useRef(pathname);
   const { meta, reload } = useApiResource('/notifications?pageSize=1');
   useEffect(() => {
-    reload();
+    if (prevPath.current !== pathname) {
+      prevPath.current = pathname;
+      reload();
+    }
   }, [pathname, reload]);
   useEffect(() => {
     const timer = setInterval(() => {
@@ -104,7 +108,7 @@ const DOT = {
 export function NotificationsPage() {
   const { session } = useSession();
   const [params, setParams] = useSearchParams();
-  const page = Number(params.get('page') ?? 1) || 1;
+  const page = parsePageParam(params.get('page'));
   const unreadOnly = params.get('filter') === 'unread';
   const query = new URLSearchParams({
     page: String(page),

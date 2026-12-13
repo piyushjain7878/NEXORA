@@ -68,26 +68,16 @@ time could remove documents that the application still treats as live. The trade
 expired sessions, tokens and throttle records are kept until a cleanup job exists (see
 [`limitations.md`](limitations.md)).
 
-## Planned collections
+## Financial, risk and notification collections (Sprint B & hardening)
 
-This is the intended shape, to be specified in each batch's plan and contract. It is a plan, not a
-description of existing code.
+Implemented in `server/src/modules/`:
 
-- **accounts** (Batch 2): owner, account number, type, status, `currency`, cached `balancePaise`,
-  version. Unique account number; index on owner. The cached balance is updated only inside the
-  same transaction as the ledger entries that justify it.
-- **journals** (Batch 2): one per financial event (deposit, withdrawal, transfer, reversal), with
-  lifecycle status, references to the original journal for reversals, and the initiating user.
-- **ledger_entries** (Batch 2): immutable double-entry lines (journal, account, debit or credit,
-  `amountPaise`, `currency`). Every posted journal's debits equal its credits. Indexes on account
-  plus time (statements) and on journal.
-- **idempotency_keys** (Batch 3): user, key, request fingerprint, status, stored response, expiry.
-  Unique index on `(userId, key)`; TTL index on expiry.
-- **beneficiaries** (Batch 3): owner and payee account reference; unique per owner and payee.
-- **audit_logs** (Batch 2 onward): append-only administrative and financial events with actor,
-  action, target, request ID and timestamp. Security events already have their own
-  `security_events` collection (Phase 1).
-- **notifications** (Batch 6): per-user in-app notifications with read state.
+- **accounts** (`accounts/account.model.js`): `accountNumber` (12 random digits), `kind` (`customer` | `system`), `ownerUserId`, `ownerSlot` (`1..3`, unique per customer via partial index), `systemCode` (unique `"funding"`), `type`, `status` (`active` | `frozen` | `closed`), `currency` (`INR`), cached `balancePaise`, `holdPaise`, `version`. The cached balance is updated only by `ledger.service.js` inside the same transaction as the ledger entries that justify it.
+- **journals** (`ledger/ledger.models.js`): one per financial event (`opening_credit`, `deposit`, `transfer`, `reversal`), with unique `reference` (`NXT...`), `amountPaise`, `fromAccountId`, `toAccountId`, `initiatedByUserId`, `reversalOfJournalId` (unique partial index allowing at most one reversal per journal), `lineCount`, `postedAt`. Append-only in Mongoose.
+- **ledger_entries** (`ledger/ledger.models.js`): immutable double-entry lines (`journalId`, `lineNo`, `accountId`, `side`: `debit` | `credit`, `amountPaise`, `currency`, `balanceAfterPaise`, `counterpartyAccountId`, `postedAt`). Indexes on `(accountId, postedAt desc, _id desc)` for statements and unique `(journalId, lineNo)`. Append-only in Mongoose.
+- **idempotency_keys** (`idempotency/idempotencyKey.model.js`): `_id` (`<userId>:<sha256(key)>`), `userId`, `fingerprint`, `status` (`processing` | `completed`), `leaseId`, `leaseUntil`, stored `responseStatus` / `responseBody` / `responseError`, `expiresAt` (24-hour TTL index `ttl_expiry`).
+- **beneficiaries** (`beneficiaries/beneficiary.model.js`): `ownerUserId`, `accountId`, `nickname`. Unique index on `(ownerUserId, accountId)`; index on `(ownerUserId, createdAt desc)`.
+- **risk_flags** (`risk/riskFlag.model.js`): `journalId` (unique index `uniq_journal`), `reference`, `accountId`, `userId`, `amountPaise`, `score`, `level` (`low` | `medium` | `high`), `reasons` (`[{ code, message }]`), `status` (`open` | `reviewed`), `reviewedByUserId`, `reviewedAt`, `reviewNote`, `createdAt`. Index on `(status, createdAt desc)`.
+- **notifications** (`notifications/notification.model.js`): `userId`, `type`, `accountId`, `accountNumberMasked`, `journalId`, `reference`, `amountPaise`, `counterpartyName`, `readAt`, `createdAt`. Indexes on `(userId, createdAt desc)` and `(userId, readAt)`.
 
-System accounts (for example the cash/settlement account that balances deposits and withdrawals)
-are ordinary accounts flagged as system-owned, so every money movement is double-entry.
+System accounts (such as the `funding` account that balances opening credits and simulated deposits) are ordinary `accounts` documents with `kind: 'system'`, so every money movement is double-entry and all account balances always sum to zero.

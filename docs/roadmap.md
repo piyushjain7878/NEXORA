@@ -8,35 +8,25 @@ From Batch 1, every batch follows the same sequence: publish the API contract, t
 scenarios independently, implement, run the developer and QA suites, and log the results in
 [`qa-results.md`](qa-results.md).
 
-## Batches
+## Batches (original plan vs. current delivered state)
+
+Initial planning divided work into Batches 0–9; from Sprint A onwards, delivery was consolidated into reviewed sprints on `feature/phase-1-auth` (detailed under [Batch 1 progress](#batch-1-progress)):
 
 0. **Foundation** (est. 3.5 h). _Status: complete (verified 2026-12-10)._ Workspace and
    tooling, configuration, logging, errors and envelope, money library, database layer and
    transaction helper, developer test harness, independent QA harness, client scaffold,
    documentation.
-1. **Identity and sessions** (est. 6 h). _Status: in progress (branch `feature/phase-1-auth`)._
+1. **Identity and sessions** (est. 6 h). _Status: complete (Sprint A, 2026-12-12)._
    User model, Argon2id, access JWT plus rotating hashed refresh cookie with reuse detection,
-   logout and logout-everywhere, RBAC, rate limiting and lockout, security audit log. Progress and
-   the remaining steps are listed under [Batch 1 progress](#batch-1-progress).
-2. **Accounts and ledger core** (est. 6 h). _Status: not started._ Accounts, system accounts,
-   journals and immutable ledger entries, balanced-posting invariant, deposits and withdrawals,
-   object-level authorization.
-3. **Transfers** (est. 6 h). _Status: not started._ Beneficiaries, internal transfers,
-   idempotency keys, per-transaction and daily limits (IST day boundary), transaction lifecycle,
-   concurrency tests.
-4. **Integrity and risk** (est. 5 h). _Status: not started._ Reversals through compensating
-   journals, rule-based risk scoring, reconciliation.
-5. **MFA** (est. 3 h). _Status: not started._ TOTP, recovery codes, step-up for high-value
-   transfers.
-6. **Notifications and admin API** (est. 6 h). _Status: not started._ In-app notifications,
-   authenticated Socket.IO, administrative operations, analytics aggregations.
-7. **Frontend foundation and customer portal** (est. 10 h). _Status: not started._ Design system,
-   authentication flows, dashboard, accounts, statements, beneficiaries, transfer confirmation,
-   charts.
-8. **Admin console** (est. 6 h). _Status: not started._ Operations dashboard, review queue,
-   reconciliation, audit explorer, analytics.
-9. **Hardening and submission** (est. 4 h). _Status: not started._ Security review, full QA
-   regression run, seed data, final documentation, limitations, Code0 activity log.
+   logout and logout-everywhere, RBAC, rate limiting and lockout, security audit log.
+2. **Accounts and ledger core** (est. 6 h). _Status: complete for savings accounts, opening credit, deposits & double-entry ledger (Sprint B, 2026-12-12); withdrawals not in scope._
+3. **Transfers** (est. 6 h). _Status: complete for internal transfers, beneficiaries, idempotency keys & concurrency tests (Sprint B, 2026-12-12); daily IST limits not built._
+4. **Integrity and risk** (est. 5 h). _Status: complete (Sprint B + final hardening, 2026-12-12–13)._ Compensating reversals, reconciliation, and 4 rule-based risk flags with staff review queue.
+5. **MFA** (est. 3 h). _Status: deferred (not built; password-based step-up is used)._
+6. **Notifications and admin API** (est. 6 h). _Status: complete with polling (2026-12-13); Socket.IO push & analytics aggregations not built._
+7. **Frontend foundation and customer portal** (est. 10 h). _Status: complete (Sprint C, 2026-12-13)._ Design system, authentication flows, dashboard, accounts, statements, beneficiaries, transfer confirmation.
+8. **Admin console** (est. 6 h). _Status: complete (Sprint C + final hardening, 2026-12-13)._ Operations dashboard, customer management, transaction monitor, risk review queue, reconciliation, security events.
+9. **Hardening and submission** (est. 4 h). _Status: complete / ongoing assessment polish (2026-12-13)._ Security review, Atlas verification, browser checks, safe refactoring, and documentation.
 
 ## Mapping to the project phases
 

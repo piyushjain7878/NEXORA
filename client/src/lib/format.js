@@ -24,6 +24,18 @@ export const TRANSACTION_TYPE_LABELS = Object.freeze({
 
 export const typeLabel = (type) => TRANSACTION_TYPE_LABELS[type] ?? type ?? '—';
 
+/** Parse a 1-based positive integer page query parameter, falling back to 1. */
+export function parsePageParam(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1 ? n : 1;
+}
+
+/** Unicode-safe uppercase first character for avatar badges. */
+export function firstInitial(text, fallback = '?') {
+  const first = [...String(text ?? '').trim()][0];
+  return first ? first.toUpperCase() : fallback;
+}
+
 /** A fresh Idempotency-Key for one attempt of a money-moving operation. */
 export function newIdempotencyKey() {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();

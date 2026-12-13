@@ -19,7 +19,7 @@ import {
   Pagination,
 } from '../../components/ui.jsx';
 import { jsonBody } from '../../lib/api.js';
-import { formatDateTime, groupAccountNumber } from '../../lib/format.js';
+import { formatDateTime, groupAccountNumber, parsePageParam } from '../../lib/format.js';
 import { formatPaise } from '../../lib/money.js';
 
 export const RISK_TONE = { low: 'neutral', medium: 'warning', high: 'negative' };
@@ -85,7 +85,7 @@ function ReviewDialog({ flag, onClose, onDone }) {
 
 export function RiskFlagsPage() {
   const [params, setParams] = useSearchParams();
-  const page = Number(params.get('page') ?? 1) || 1;
+  const page = parsePageParam(params.get('page'));
   const status = params.get('status') ?? 'open';
   const level = params.get('level') ?? '';
   const [reviewing, setReviewing] = useState(null);

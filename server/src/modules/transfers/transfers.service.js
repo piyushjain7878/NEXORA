@@ -7,7 +7,7 @@
 //   * assesses risk (risk flag, never blocking) and notifies both customers;
 //   * marks the idempotency key completed with the response.
 // Any refusal rolls the whole transaction back: no partial transfer can exist.
-import mongoose from 'mongoose';
+import { toObjectId } from '../../db/query.js';
 import { AppError } from '../../lib/errors.js';
 import { findOwnAccount } from '../accounts/accounts.service.js';
 import { Account } from '../accounts/account.model.js';
@@ -19,8 +19,6 @@ import { postJournal } from '../ledger/ledger.service.js';
 import { notifyAccountOwners } from '../notifications/notifications.service.js';
 import { assessAndFlagTransfer } from '../risk/risk.service.js';
 
-const oid = (id) => new mongoose.Types.ObjectId(String(id));
-
 export function createTransfersService({ clock }) {
   /** @returns {Promise<{ destination: object, beneficiary: object | null }>} */
   async function resolveDestination(user, body, dbSession) {
@@ -31,7 +29,7 @@ export function createTransfersService({ clock }) {
       };
     }
     const beneficiary = await Beneficiary.findOne({
-      _id: oid(body.beneficiaryId),
+      _id: toObjectId(body.beneficiaryId),
       ownerUserId: user._id,
     })
       .session(dbSession)

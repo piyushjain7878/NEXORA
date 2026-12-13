@@ -2,7 +2,7 @@
 // Pure functions of a session document and "now" from the injected clock.
 import mongoose from 'mongoose';
 import { AppError } from '../../lib/errors.js';
-import { AuthSession } from './models/index.js';
+import { AuthSession, UserCredential } from './models/index.js';
 import { signAccessToken, SESSION_IDLE_MS } from './tokens.js';
 import { emailDelayMs, remainingWaitMs, toRetryAfter, DECAY_MS } from './throttle.js';
 
@@ -12,7 +12,7 @@ export const REFRESH_GRACE_MS = 10_000;
 export const STEP_UP_TTL_MS = 300_000;
 export const SECRET_FAILURE_LIMIT = 5;
 
-const ms = (date) => (date ? new Date(date).getTime() : null);
+export const ms = (date) => (date ? new Date(date).getTime() : null);
 
 /** Past its idle or absolute expiry (now >= expiresAt). */
 export const isExpired = (session, nowMs) =>
@@ -107,6 +107,18 @@ export async function recordSecretFailure(ctx, { session, type, req }) {
     return { revoked: true };
   }
   return { revoked: false };
+}
+
+/**
+ * Verify a user's password for unlock / step-up / password change, recording any failure on the
+ * session counter and revoking the session on the 5th consecutive failure.
+ */
+export async function verifySessionSecret(ctx, { userId, session, password, failureType, req }) {
+  const credential = await UserCredential.findOne({ userId }).select('+passwordHash').lean();
+  const verified = credential ? await ctx.hasher.verify(credential.passwordHash, password) : false;
+  if (verified) return { ok: true, revoked: false };
+  const { revoked } = await recordSecretFailure(ctx, { session, type: failureType, req });
+  return { ok: false, revoked };
 }
 
 /** Revoke one session if it is not revoked yet. Returns true when this call revoked it. */

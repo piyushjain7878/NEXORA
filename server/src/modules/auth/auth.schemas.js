@@ -1,6 +1,7 @@
 // Request schemas for the auth module (docs/api/auth.md section 2). Strict objects: unknown fields
 // such as role, status, permissions or isAdmin are rejected with 400, never ignored.
 import { z } from 'zod';
+import { objectIdSchema, pageQueryFields } from '../../middleware/validate.js';
 import { normalizeEmail } from './email.js';
 import {
   addNewPasswordIssue,
@@ -72,13 +73,10 @@ export function changePasswordSchema(emailNormalized) {
     });
 }
 
-const objectId = z.string().regex(/^[0-9a-f]{24}$/, 'Must be a 24-character hexadecimal ID');
-
 export const securityEventsQuerySchema = z.strictObject({
   type: z.enum(SECURITY_EVENT_TYPES).optional(),
-  userId: objectId.optional(),
-  page: z.coerce.number().int().min(1).max(100_000).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  userId: objectIdSchema.optional(),
+  ...pageQueryFields,
 });
 
-export const userIdParamsSchema = z.strictObject({ userId: objectId });
+export const userIdParamsSchema = z.strictObject({ userId: objectIdSchema });

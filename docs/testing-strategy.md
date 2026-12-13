@@ -39,11 +39,14 @@ deliberate decision: see [ADR 0005](adr/0005-independent-qa.md).
 - **Atlas is unreachable from tests.** The setup overwrites `MONGODB_URI`, and the helpers refuse
   any address other than `127.0.0.1`.
 
-## What the developer suite covers (updated 2026-12-12)
+## What the developer suite covers (updated 2026-12-13)
 
-16 suites, 345 tests, all passing (run of 2026-12-12, after Batch 1.B). At the end of Batch 0 it
-was 8 suites and 153 tests; the Batch 1 foundations brought it to 13 suites and 262 tests; Batch
-1.B added the permission, bootstrap and `seed:admin` suites listed below.
+- **Server developer suite (`server/tests/`):** **21 suites, 422 tests**, covering unit, API, and integration scenarios:
+  - Phase 0 & 1 foundations (`money`, `env`, `redact`, `logger`, `errors-response`, `auth-keys`, `password-policy`, `password-hasher`, `permissions`, `seed-admin-cli`, `app`, `database`, `database-guards`, `auth-models`, `audit`, `admin-bootstrap`).
+  - Sprint A auth API (`auth-tokens-throttle.test.js`, `auth-flows.test.js`): concurrent login throttling leases, registration limits, disabled accounts, cookie/bearer isolation, refresh concurrency, step-up & unlock flows.
+  - Sprint B financial core (`banking.test.js`): opening credit, accounts, double-entry ledger invariants, concurrent transfers, idempotency replay/mismatch/conflict, reversals, freeze/unfreeze, beneficiaries, and reconciliation.
+  - Final hardening (`risk-rules.test.js`, `risk-notifications.test.js`): four risk rules in integer paise, transactional flag/notification writes, staff review queue, customer notification read states, and step-up checks.
+- **Client unit suite (`client/src/**/*.test.js`):** **6 suites, 22 tests** (`money.test.js`, `session.test.js`, `format.test.js`).
 
 - **Unit**
   - `money.test.js`: parsing (Western and Indian grouping, rejection of signs, exponents, third
@@ -94,19 +97,16 @@ was 8 suites and 153 tests; the Batch 1 foundations brought it to 13 suites and 
   - rollback of every write when the audit event or the credential fails;
   - logs carry the user ID only.
 
-## What the independent QA suite contains (updated 2026-12-12)
+## What the independent QA suite contains (updated 2026-12-13)
 
 - A harness self-check (2 tests), written in Batch 0. It is not a QA scenario.
 - **Phase 1 authentication:** 78 scenarios in five area specs (`server/qa/specs/auth-*.md`),
   approved and frozen on 2026-12-10. They are automated as 85 test definitions in
   `server/qa/tests/auth/`. Some definitions run once per input (`test.each`), so Jest reports
-  **118** auth tests, or 120 including the self-check.
-- **Current result (after Batch 1.B):** 2 passed, 118 failed. Every auth test fails at its first
-  HTTP request with `404`, because the endpoints do not exist yet. This is the expected state
-  before implementation; see [`qa-results.md`](qa-results.md).
-- **Known harness defect:** `brute-force.test.js` also reports a teardown error. Its nested QA apps
-  close the shared database connection, so the file's final `stop()` times out. This needs the QA
-  owner's decision; see `qa-results.md`, Run 3.
+  **118** auth tests, or **120** including the self-check.
+- **Observed result:** **120/120 tests pass** across all 6 files (`npm run test:qa`).
+- **Known harness defect:** `brute-force.test.js` still reports a suite teardown error (`MongooseError: Connection operation buffering timed out after 10000ms` in `afterAll`) because its nested QA apps disconnect the shared Mongoose connection; every test inside the file passes, and fixing the QA harness stays with the QA owner (see [`qa-results.md`](qa-results.md), Runs 3–7).
+- **Gap:** Independent QA scenarios have not yet been written for the Sprint B financial core endpoints (covered by developer integration tests and end-to-end checks).
 
 ## Test categories required by the brief
 
@@ -152,8 +152,8 @@ The first run downloads the test-only `mongod` binary (about 100 MB) and needs n
 
 ## Not yet covered
 
-- The client has no automated tests yet. A client test runner is planned with the design system
-  (Batch 7).
+- Client React component rendering tests (e.g. Testing Library) are not added; UI flows are exercised end-to-end by `npm run verify:browser` against headless Google Chrome.
 - `server/src/server.js` (process startup and shutdown) and `server/scripts/check-db.js` are not
-  exercised by the automated suites. The code behind the script (`db/selfCheck.js`) is.
+  exercised by the automated Jest suites. The code behind the script (`db/selfCheck.js`) is.
+- Independent QA scenarios for the financial core (accounts, transfers, beneficiaries, admin banking) are not yet written.
 - No continuous integration is configured.

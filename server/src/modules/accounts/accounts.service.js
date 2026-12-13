@@ -1,9 +1,10 @@
 // Customer accounts: open, list, read, statement. Every read is scoped to the caller: another
 // customer's account answers 404, exactly like one that does not exist.
-import mongoose from 'mongoose';
+import { inList, toObjectId } from '../../db/query.js';
 import { withTransaction } from '../../db/transaction.js';
 import { AppError } from '../../lib/errors.js';
 import { DEFAULT_CURRENCY } from '../../lib/money.js';
+import { pageMeta } from '../../lib/response.js';
 import { User } from '../auth/models/index.js';
 import { Journal, LedgerEntry } from '../ledger/ledger.models.js';
 import {
@@ -13,18 +14,18 @@ import {
   SYSTEM_ACCOUNTS,
 } from '../ledger/ledger.service.js';
 import { Account } from './account.model.js';
-import { counterpartyView, ownAccountView, pageMeta } from './banking.views.js';
+import { counterpartyView, ownAccountView } from './banking.views.js';
 
 export const MAX_ACCOUNTS_PER_CUSTOMER = 3;
 export const OPENING_CREDIT_DESCRIPTION = 'Simulated opening credit (educational demo funds)';
 
-const oid = (id) => new mongoose.Types.ObjectId(String(id));
-// Server-built $in (sanitizeFilter is on globally, so operators must be marked trusted).
-export const inList = (ids) => mongoose.trusted({ $in: ids });
-
 /** The caller's own customer account, or 404. */
 export async function findOwnAccount(userId, accountId, dbSession) {
-  const query = Account.findOne({ _id: oid(accountId), ownerUserId: userId, kind: 'customer' });
+  const query = Account.findOne({
+    _id: toObjectId(accountId),
+    ownerUserId: userId,
+    kind: 'customer',
+  });
   const account = await (dbSession ? query.session(dbSession) : query).lean();
   if (!account) throw AppError.notFound('Account not found');
   return account;
@@ -116,15 +117,21 @@ export function createAccountsService({ clock, openingCreditPaise }) {
       LedgerEntry.countDocuments(filter),
     ]);
 
-    const journals = await Journal.find({ _id: inList(entries.map((e) => e.journalId)) }).lean();
-    const counterparties = await Account.find({
-      _id: inList(entries.map((e) => e.counterpartyAccountId)),
-    }).lean();
-    const owners = await User.find({
-      _id: inList(counterparties.map((a) => a.ownerUserId).filter(Boolean)),
-    })
-      .select('fullName')
-      .lean();
+    if (entries.length === 0) {
+      return { items: [], meta: pageMeta(page, pageSize, totalItems) };
+    }
+
+    const [journals, counterparties] = await Promise.all([
+      Journal.find({ _id: inList(entries.map((e) => e.journalId)) }).lean(),
+      Account.find({ _id: inList(entries.map((e) => e.counterpartyAccountId)) }).lean(),
+    ]);
+    const ownerIds = counterparties.map((a) => a.ownerUserId).filter(Boolean);
+    const owners =
+      ownerIds.length > 0
+        ? await User.find({ _id: inList(ownerIds) })
+            .select('fullName')
+            .lean()
+        : [];
     const journalById = new Map(journals.map((j) => [String(j._id), j]));
     const accountById = new Map(counterparties.map((a) => [String(a._id), a]));
     const ownerById = new Map(owners.map((u) => [String(u._id), u]));
