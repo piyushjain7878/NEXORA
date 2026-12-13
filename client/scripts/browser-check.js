@@ -570,7 +570,8 @@ async function main() {
     await asha
       .waitFor(
         `/[−-]\\s*₹\\s*1,250\\.50/.test(document.body.innerText) && /Movements/.test(document.body.innerText)`,
-        { what: 'history with the debit' },
+        // A remote database (Atlas) can occasionally take several seconds for one read.
+        { what: 'history with the debit', timeout: 30_000 },
       )
       .catch(() => null);
     const historyText = await asha.eval('document.body.innerText');
@@ -863,11 +864,17 @@ async function main() {
 
     await admin.click('Risk flags');
     await admin.waitFor(`location.pathname === '/admin/risk-flags'`);
-    await admin.waitText('NEW_PAYEE');
-    check(
-      'Risk flags: Asha’s transfer to a new payee is flagged NEW_PAYEE (not blocked)',
-      await admin.hasText('Asha Verma'),
-    );
+    // "NEW_PAYEE" also appears in the always-visible rules legend: wait for the flag row itself.
+    const flagRow = await admin
+      .waitFor(
+        `[...document.querySelectorAll('tbody tr')].some((r) => /Asha Verma/.test(r.innerText) && /NEW_PAYEE/.test(r.innerText))`,
+        { what: 'risk flag row for Asha', timeout: 20_000 },
+      )
+      .then(
+        () => true,
+        () => false,
+      );
+    check('Risk flags: Asha’s transfer to a new payee is flagged NEW_PAYEE (not blocked)', flagRow);
     await admin.screenshot('25-admin-risk-flags');
     await admin.click('Review');
     await admin.waitFor(`!!document.querySelector('[role=dialog]')`);

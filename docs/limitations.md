@@ -46,9 +46,9 @@ updated whenever a batch lands.
   in-memory database) to reset it.
 - **Financial core tested only by developer tests.** No independent QA scenarios exist yet for
   accounts, transfers or beneficiaries. Transactions are proven on the local in-memory replica
-  set. Against Atlas, `db:check` and the `db:check:write` commit/rollback proof were re-run after
-  the banking code (2026-12-13: replica set, MongoDB 8.0, transactions supported, PASS), but the
-  banking API itself has not been exercised against Atlas.
+  set. On Atlas (2026-12-13): `db:check` and `db:check:write` passed, and the real app
+  (`npm run dev`) passed the full browser check and a restart-persistence check. The Atlas cluster
+  is a free shared tier: one run saw single reads take 4–9 s, against 100–250 ms normally.
 - **Banking permissions are not listed by `GET /auth/me`.** The Phase 1 contract fixes that list
   (QA-AUTH-RBAC-007); they live in a separate matrix until the contract and its QA are updated.
 - **Ledger immutability is enforced in the application only**, like the audit log: the Mongoose
@@ -65,8 +65,8 @@ updated whenever a batch lands.
   apps close the shared database connection, so the file's final teardown times out. This error
   has been present since the first Batch 1 QA run, and the file will keep failing on it even when
   every scenario passes. Fixing it is the QA owner's decision.
-- **`seed:admin` has not been run against Atlas.** The bootstrap is tested against the in-memory
-  replica set. The interactive command itself is tested with simulated terminals only.
+- **`seed:admin` has been run once against the development Atlas database, by the owner.** Its
+  automated tests use the in-memory replica set and simulated terminals.
 - **The reserved AUDITOR role has no permissions** until it is introduced deliberately. The
   contract table's AUDITOR column describes that future role.
 - **18 moderate advisories accepted in development dependencies** (audit of 2026-12-10, not
@@ -97,6 +97,10 @@ updated whenever a batch lands.
 
 - **Development depends on Atlas being reachable**, including this machine's IP being in Atlas
   Network Access.
+- **`verify:browser` exceeds the default coarse auth limit** (`AUTH_RATE_LIMIT_PER_MINUTE=60`): it
+  signs several tabs in within seconds and gets 429. Run the API with a higher value given on the
+  command line (for example `AUTH_RATE_LIMIT_PER_MINUTE=600 npm run dev`); `server/.env` is not
+  overridden by it. Both scripts write test customers (`@example.com`) to the configured database.
 - **`trust proxy` is off by default (`TRUST_PROXY=0`).** If the API is ever deployed behind a
   reverse proxy, set `TRUST_PROXY` to the exact number of proxy hops. Otherwise client IPs, and
   therefore the IP rate limits, will be wrong. Setting it too high lets clients spoof their IP

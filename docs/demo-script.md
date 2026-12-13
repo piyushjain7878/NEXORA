@@ -71,5 +71,5 @@ DEMO_ADMIN_EMAIL=ops@nexora.test DEMO_ADMIN_PASSWORD='<same>' npm run verify:bro
 ```
 
 Close with the honest limits: simulation only, four simple risk rules, polled notifications, no
-MFA, not tested in Safari/Firefox or with a screen reader, banking API not yet exercised against
-Atlas ([`limitations.md`](limitations.md)).
+MFA, not tested in Safari/Firefox or with a screen reader, Atlas only a free shared development
+cluster ([`limitations.md`](limitations.md)).

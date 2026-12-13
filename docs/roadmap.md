@@ -116,3 +116,6 @@ authorization, and the QA process.
       client
 - [x] Atlas re-check after the banking code — 2026-12-13: `db:check` (replica set, MongoDB 8.0,
       transactions supported) and `db:check:write` PASS (scratch collection dropped)
+- [x] Real app on Atlas — 2026-12-13: owner ran `seed:admin`; `npm run dev` passed
+      `verify:browser` 61/61; after a full stop and restart, balances, movements, customers and
+      reconciliation were unchanged and visible in the UI (13/13 checks, access boundaries included)

@@ -235,3 +235,34 @@ Fields:
 - **Not done:** `seed:admin` and the banking API have not been run against Atlas.
 - **Independently verified:** _pending — to be completed by the project owner._
 - **Outcome:** documentation update, one local commit, not pushed.
+
+## Activity 9 — The real application against Atlas
+
+- **Date:** 2026-12-13
+- **Asked:** bootstrap the admin, run the real app on Atlas, browser journeys, a restart
+  persistence check, access boundaries, and the full local suite.
+- **Owner did:** ran `npm run seed:admin` (it refuses to run without an interactive terminal, so
+  Claude Code could not) and supplied the admin sign-in for the browser runs. `server/.env` was not
+  read or changed.
+- **Claude Code contributed:**
+  - Stopped the in-memory demo; started `npm run dev`. Health checks reported the database up,
+    directly and through the client proxy.
+  - `verify:browser` against Atlas. Run 1: 59/61; both failures traced from the server log and a
+    replay. (1) Two single reads took 4.1 s and 8.9 s on the free Atlas tier, beyond the script's
+    10 s wait for History; the same request otherwise took about 250 ms. (2) A script race: it
+    waited for "NEW_PAYEE", which the rules legend always shows, then read the table before it
+    loaded. Script fixed (waits for the flag row; 30 s for History); no app change. Run 2 stopped
+    on 429 from the default 60/min coarse auth limit. Run 3, with
+    `AUTH_RATE_LIMIT_PER_MINUTE=600` given on the command line: 61/61.
+  - Persistence: an API snapshot (customers, balances, every movement, journal count,
+    reconciliation) before a full stop, and again after `npm run dev` restarted with normal
+    settings: identical. Then a browser check on the restarted app: customer balance and full
+    history, admin customer list and balanced reconciliation, route and API boundaries (401
+    without a token, 403 for a customer on admin APIs, 404 for another customer's statement):
+    13/13.
+  - Final local suite: lint, format:check and build pass; `npm test` 419/419 server and 18/18
+    client; `npm run test:qa` 120/120 tests with the known brute-force teardown failure.
+- **Not done:** no Atlas load or failover testing; the test data written by the runs (six
+  `@example.com` customers and their journals) remains in the development database.
+- **Independently verified:** _pending — to be completed by the project owner._
+- **Outcome:** one local commit, not pushed.
