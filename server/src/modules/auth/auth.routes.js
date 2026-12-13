@@ -3,7 +3,7 @@
 import { Router } from 'express';
 import { toValidationDetails, validate } from '../../middleware/validate.js';
 import { AppError } from '../../lib/errors.js';
-import { ok } from '../../lib/response.js';
+import { ok, noContent } from '../../lib/response.js';
 import {
   authenticateBearer,
   authorize,
@@ -23,8 +23,6 @@ const REGISTER_ACCEPTED = Object.freeze({
   status: 'accepted',
   message: 'If this email address can be registered, the account is ready. Please sign in.',
 });
-
-const noContent = (res) => res.status(204).end();
 
 /**
  * @param {ReturnType<import('./auth.context.js').createAuthContext>} ctx
