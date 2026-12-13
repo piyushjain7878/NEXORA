@@ -24,6 +24,18 @@ export class ApiError extends Error {
     if (!Array.isArray(this.details)) return undefined;
     return this.details.find((d) => d.path === `body.${field}`)?.message;
   }
+
+  /** Return a copy of this ApiError with an updated user-facing message. */
+  withMessage(message) {
+    return new ApiError({
+      status: this.status,
+      code: this.code,
+      message,
+      details: this.details,
+      requestId: this.requestId,
+      retryAfterSeconds: this.retryAfterSeconds,
+    });
+  }
 }
 
 async function parseBody(response) {

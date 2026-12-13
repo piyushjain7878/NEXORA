@@ -20,6 +20,7 @@ import { jsonBody } from '../../lib/api.js';
 import {
   formatDateTime,
   groupAccountNumber,
+  parsePageParam,
   TRANSACTION_TYPE_LABELS,
   typeLabel,
 } from '../../lib/format.js';
@@ -81,7 +82,7 @@ function ReverseDialog({ txn, onClose, onDone }) {
 
 export function TransactionsMonitorPage() {
   const [params, setParams] = useSearchParams();
-  const page = Number(params.get('page') ?? 1) || 1;
+  const page = parsePageParam(params.get('page'));
   const type = params.get('type') ?? '';
   const accountId = params.get('accountId') ?? '';
   const [reversing, setReversing] = useState(null);

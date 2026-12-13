@@ -29,16 +29,19 @@ function greeting(date = new Date()) {
 /** The newest movements across all accounts (first statement page of each, merged). */
 function useRecentActivity(accounts, limit = 6) {
   const { session } = useSession();
-  const [state, setState] = useState({ key: null, items: null, error: null });
-  const key = accounts ? accounts.map((a) => `${a.id}:${a.balancePaise}`).join(',') : null;
+  const [state, setState] = useState({ accounts: null, items: null, error: null });
 
   useEffect(() => {
     if (!accounts || accounts.length === 0) return undefined;
     let cancelled = false;
+    const controller = new AbortController();
     Promise.all(
       accounts.map((a) =>
         session
-          .authorized(`/accounts/${a.id}/transactions?page=1&pageSize=${limit}`)
+          .authorized(`/accounts/${a.id}/transactions?page=1&pageSize=${limit}`, {
+            method: 'GET',
+            signal: controller.signal,
+          })
           .then(({ data }) => data.map((entry) => ({ ...entry, account: a }))),
       ),
     ).then(
@@ -48,20 +51,21 @@ function useRecentActivity(accounts, limit = 6) {
           .flat()
           .sort((x, y) => (x.postedAt < y.postedAt ? 1 : x.postedAt > y.postedAt ? -1 : 0))
           .slice(0, limit);
-        setState({ key, items: merged, error: null });
+        setState({ accounts, items: merged, error: null });
       },
-      (error) => !cancelled && setState({ key, items: null, error }),
+      (error) => {
+        if (!cancelled && error?.name !== 'AbortError') setState({ accounts, items: null, error });
+      },
     );
     return () => {
       cancelled = true;
+      controller.abort();
     };
-    // `key` captures the accounts that matter; the array identity changes on every load.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, session, limit]);
+  }, [accounts, session, limit]);
 
   if (accounts && accounts.length === 0) return { items: [], error: null };
-  // Keep showing the previous list while a refresh for changed balances runs.
-  return { items: state.items, error: state.key === key ? state.error : null };
+  // Keep showing the previous list while a refresh runs.
+  return { items: state.items, error: state.accounts === accounts ? state.error : null };
 }
 
 const QUICK_ACTIONS = [

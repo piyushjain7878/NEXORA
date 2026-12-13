@@ -308,7 +308,7 @@ export function AccountDetailPage() {
           </Card>
         </div>
       )}
-      <StatementTable accountId={accountId} />
+      <StatementTable key={accountId} accountId={accountId} />
     </>
   );
 }

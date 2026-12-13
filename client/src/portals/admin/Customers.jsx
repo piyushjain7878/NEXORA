@@ -19,7 +19,7 @@ import {
   Pagination,
 } from '../../components/ui.jsx';
 import { jsonBody } from '../../lib/api.js';
-import { formatDate, groupAccountNumber } from '../../lib/format.js';
+import { firstInitial, formatDate, groupAccountNumber, parsePageParam } from '../../lib/format.js';
 import { formatPaise, parseRupeesToPaise, sumPaise } from '../../lib/money.js';
 import { StepUpDialog } from './StepUpDialog.jsx';
 
@@ -119,7 +119,7 @@ function CustomerRow({ customer, onAction }) {
         className="flex w-full flex-wrap items-center gap-4 text-left"
       >
         <div className="grid size-10 shrink-0 place-items-center rounded-full bg-navy-950 text-sm font-semibold text-white">
-          {customer.fullName[0]}
+          {firstInitial(customer.fullName)}
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-ink">{customer.fullName}</p>
@@ -204,9 +204,10 @@ function CustomerRow({ customer, onAction }) {
 
 export function CustomersPage() {
   const [params, setParams] = useSearchParams();
-  const page = Number(params.get('page') ?? 1) || 1;
+  const page = parsePageParam(params.get('page'));
   const q = params.get('q') ?? '';
-  const [search, setSearch] = useState(q);
+  const [searchState, setSearchState] = useState({ q, value: q });
+  const search = searchState.q === q ? searchState.value : q;
   const [action, setAction] = useState(null);
   const [notice, setNotice] = useState(null);
   const query = new URLSearchParams({ page: String(page), pageSize: '10', ...(q ? { q } : {}) });
@@ -246,7 +247,7 @@ export function CustomersPage() {
                 placeholder="Email starts with…"
                 aria-label="Search by email"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => setSearchState({ q, value: e.target.value })}
               />
               <Button type="submit" variant="secondary" size="sm">
                 Search

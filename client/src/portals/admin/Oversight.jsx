@@ -15,7 +15,7 @@ import {
   PageHeader,
   Pagination,
 } from '../../components/ui.jsx';
-import { formatDateTime } from '../../lib/format.js';
+import { formatDateTime, parsePageParam } from '../../lib/format.js';
 import { formatPaise } from '../../lib/money.js';
 
 const CHECKS = [
@@ -93,6 +93,7 @@ const EVENT_TYPES = [
   'login_success',
   'login_failure',
   'login_throttled',
+  'suspicious_login',
   'token_rotated',
   'refresh_failure',
   'refresh_race',
@@ -122,10 +123,11 @@ const OUTCOME_TONE = { success: 'positive', failure: 'warning', blocked: 'negati
 
 export function SecurityEventsPage() {
   const [params, setParams] = useSearchParams();
-  const page = Number(params.get('page') ?? 1) || 1;
+  const page = parsePageParam(params.get('page'));
   const type = params.get('type') ?? '';
   const userId = params.get('userId') ?? '';
-  const [userInput, setUserInput] = useState(userId);
+  const [userInputState, setUserInputState] = useState({ userId, value: userId });
+  const userInput = userInputState.userId === userId ? userInputState.value : userId;
   const [selected, setSelected] = useState(null);
   const userIdValid = !userInput || /^[0-9a-f]{24}$/.test(userInput.trim());
   const query = new URLSearchParams({
@@ -177,7 +179,7 @@ export function SecurityEventsPage() {
                   aria-label="Filter by user ID"
                   aria-invalid={userIdValid ? undefined : 'true'}
                   value={userInput}
-                  onChange={(e) => setUserInput(e.target.value)}
+                  onChange={(e) => setUserInputState({ userId, value: e.target.value })}
                 />
                 <Button type="submit" size="sm" variant="secondary" disabled={!userIdValid}>
                   Filter
